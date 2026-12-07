@@ -25,7 +25,7 @@ export function Legal({ which }: { which: "privacy" | "terms" }) {
         </button>
         <button type="button" className="pill small" onClick={() => go(other.id)}>{other.title}</button>
       </div>
-      <h1 className="display" style={{ margin: "26px 0 4px", fontSize: 40 }}>{doc.title}</h1>
+      <h1 className="display" style={{ margin: "26px 0 4px", fontSize: 32 }}>{doc.title}</h1>
       <p className="small muted" style={{ margin: "0 0 14px" }}>Last updated {doc.updated}</p>
       <article className="legal-body">
         <p><Linked text={doc.intro} /></p>

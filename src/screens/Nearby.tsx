@@ -84,7 +84,7 @@ export function Nearby() {
         <button className="pill small" onClick={() => go("checkin")}>← Your stop</button>
       </div>
       <p className="eyebrow" style={{ margin: "24px 0 6px" }}>Near your stop{anchor ? `: ${anchor.name}` : ""}</p>
-      <h1 className="display inline" style={{ fontSize: 36, marginBottom: 18 }}>Nearby <em>finds</em></h1>
+      <h1 className="display inline" style={{ fontSize: 29, marginBottom: 16 }}>Nearby <em>finds</em></h1>
 
       {notice && <p className="notice" role="status">{notice}</p>}
       {plan.origin === "general" ? (

@@ -55,7 +55,7 @@ export function CheckIn() {
   return (
     <main className="app has-tabs">
       <p className="eyebrow" style={{ margin: "40px 0 6px" }}>Where are you? · Day {d.index + 1}</p>
-      <h1 className="display inline" style={{ fontSize: 34 }}>Pick your <em>stop</em></h1>
+      <h1 className="display inline" style={{ fontSize: 28 }}>Pick your <em>stop</em></h1>
       <p className="small muted" style={{ margin: "8px 0 20px" }}>Tap the nearest stop. Nothing is tracked.</p>
 
       <div role="radiogroup" aria-label="Nearest stop">

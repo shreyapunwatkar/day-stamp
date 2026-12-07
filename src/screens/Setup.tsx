@@ -26,8 +26,8 @@ export function Setup() {
     <main className="app has-tabs">
       {/* The one decorative element, top right, clear of the heading and the form. */}
       <Stamp kind="hills" size="s2" className="deco" style={{ top: 18, right: 14 }} />
-      <p className="eyebrow" style={{ marginTop: 0 }}>New trip</p>
-      <h1 className="display" style={{ margin: "16px 0 10px" }}>
+      <p className="eyebrow" style={{ marginTop: 18 }}>New trip</p>
+      <h1 className="display" style={{ margin: "26px 0 16px" }}>
         Where are <em>you going?</em>
       </h1>
 
