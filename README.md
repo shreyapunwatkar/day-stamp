@@ -38,14 +38,32 @@ With no keys, the app runs on the stored **Goa** and **Jaipur** samples. Any oth
 - "← New trip" clears the current plan; it stays in Past trips.
 - Guest mode (`src/lib/guest.ts`): a name only. The name and the guest's trips stay in this browser's `localStorage` and are never sent anywhere. Home greets with the first name ("Welcome back, Shreya"). Signing out in Profile forgets the name and asks before deleting any trips.
 
+## Moods by feature
+
+Each mood is shown only where the place has that feature (`src/lib/moods.ts`):
+
+| Mood | Shown for |
+| --- | --- |
+| Slow and food | every place |
+| Sights, Shopping | every place |
+| Beach | coastal places only |
+| Forts and heritage | fort and heritage cities |
+| Hills and views | hill towns |
+| Nightlife | the cities in `NIGHTLIFE` (Goa, Jaipur, Mumbai, Delhi, Gurugram, Bengaluru, Pune, Hyderabad, Kolkata, Chennai, Chandigarh, Kochi) |
+
+- Goa: Slow and food, Sights, Shopping, Beach, Nightlife. Jaipur: Slow and food, Sights, Shopping, Forts and heritage, Nightlife (no Beach).
+- A place with no data (no sample, Maps not connected) gets only Slow and food, Sights and Shopping.
+- A mood the place doesn't offer is dropped when the plan is built, so a Beach choice left over from Goa doesn't reach a Jaipur plan.
+- The older "Culture" mood is read as Forts and heritage.
+
 ## General plans
 
 When a place has no sample and Google has no data for it (Maps not connected, or no results), the app builds a general day plan from the place's type instead of showing an error (`src/lib/general.ts`).
 
 - Four types: **Coastal town** (beach, seafood, sunset), **Heritage or fort city** (forts, old quarters, a viewpoint), **Hill town** (viewpoints, walks, a café) and **City** (markets, a museum, food).
-- The type is guessed from the name (a short list of well-known places, then words such as "beach", "fort", "-garh" or "hills"; City when there is no hint). Setup shows the guess as "Closest place type, guessed from the name" with the four types to pick from, and the plan shows it again in a dropdown that rebuilds the plan in place.
+- The type is guessed from the name (a short list of well-known places, then words such as "beach", "fort", "-garh" or "hills"; City when there is no hint). It only picks the generic stops and the banner noun; there is no type box or dropdown to change it.
 - Stops name only a kind of place ("A beach stop", "A fort", "A sunset spot"), never a real place. Every fact is unchecked, so every card shows **Verify**, plus a "General stop" tag.
-- A banner reads "This is a general plan for a coastal town. Real places and hours aren't checked yet." (with the chosen type).
+- A banner reads "This is a general plan for a coastal town. Real places and hours aren't checked yet." (with the guessed type).
 - With no real locations there are no distances: stops are about 20 min apart ("Travel · ~20 min allowance"), a hotel can't be placed (a notice says so), and Nearby says there's nothing to list yet.
 - Time of day is a hard rule for general stops: sunset and evening stops from 4:30 pm, morning stops before noon, museums before 5 pm, dinner from 6 pm.
 - Goa and Jaipur keep their sample plans exactly as before; the type is ignored for them.

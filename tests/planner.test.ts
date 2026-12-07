@@ -15,7 +15,7 @@ const allStops = (p: Plan) => p.days.flatMap((d) => d.stops);
 
 describe("plan generation", () => {
   for (const city of ["Goa", "Jaipur"]) {
-    for (const moods of [["slow-food"], ["sights", "culture"], ["beach", "nightlife"], ["shopping"], []] as Mood[][]) {
+    for (const moods of [["slow-food"], ["sights", "heritage"], ["beach", "nightlife"], ["shopping"], []] as Mood[][]) {
       it(`${city} ${moods.join("+") || "no mood"}: every stop has reason, time, duration and fallback`, () => {
         const p = make(city, { moods });
         expect(allStops(p).length).toBeGreaterThan(0);
@@ -47,7 +47,7 @@ describe("plan generation", () => {
 
   it("changing moods changes the plan", () => {
     const a = make("Goa", { moods: ["beach"] }).days[0].stops.map((s) => s.candidateId);
-    const b = make("Goa", { moods: ["culture"] }).days[0].stops.map((s) => s.candidateId);
+    const b = make("Goa", { moods: ["heritage"] }).days[0].stops.map((s) => s.candidateId);
     expect(a).not.toEqual(b);
   });
 
@@ -97,7 +97,7 @@ describe("plan edits", () => {
   it("indoors instead swaps an outdoor stop for an indoor one", () => {
     let tried = 0;
     for (const city of ["Goa", "Jaipur"]) {
-      const p = make(city, { moods: ["sights", "culture"], days: 2, hours: 8 });
+      const p = make(city, { moods: ["sights", "heritage"], days: 2, hours: 8 });
       p.days[0].stops.forEach((s, i) => {
         const opt = chatOptions(p, { day: 0, stop: i }).find((o) => o.intent === "indoors")!;
         if (s.indoor || opt.disabled) return;
@@ -115,7 +115,7 @@ describe("plan edits", () => {
     expect(r.message).toContain(p.days[0].stops[0].name);
   });
   it("less walking removes a walk or shortens legs", () => {
-    const p = make("Jaipur", { moods: ["shopping", "culture"] });
+    const p = make("Jaipur", { moods: ["shopping", "heritage"] });
     const r = applyIntent(p, "less-walking", t);
     expect(r.message.length).toBeGreaterThan(5);
   });
@@ -136,7 +136,7 @@ describe("plan edits", () => {
 describe("sample text makes no factual claims", () => {
   const CLAIMS = /mostly indoors|is indoors|famous|unesco|best|popular|classic|century|busiest|known for|quiet|cooler|crowd|heat|favourite|iconic|lit up|views? over|evening light|golden hour|long-running|restored|ruined|royal|geometric|monkeys|calmer|lively/i;
   const plans = ["Goa", "Jaipur"].flatMap((city) =>
-    ([["slow-food"], ["sights", "culture"], ["beach", "nightlife"], ["shopping"]] as Mood[][]).map((moods) => make(city, { moods, days: 3, hours: 8 })),
+    ([["slow-food"], ["sights", "heritage"], ["beach", "nightlife"], ["shopping"]] as Mood[][]).map((moods) => make(city, { moods, days: 3, hours: 8 })),
   );
   // Place names are not claims ("Ritz Classic"), so they are removed before checking.
   const names = SAMPLE_CITIES.flatMap((x) => x.pool.map((c) => c.name)).sort((a, b) => b.length - a.length);
@@ -173,13 +173,13 @@ describe("fallbacks and swaps stay consistent", () => {
   const used = (p: Plan) => new Set(allStops(p).map((s) => s.candidateId));
   it("no rain option points at a place already in the trip", () => {
     for (const city of ["Goa", "Jaipur"]) for (const days of [1, 3, 5]) {
-      const p = make(city, { days, hours: 8, moods: ["sights", "culture", "slow-food"] });
+      const p = make(city, { days, hours: 8, moods: ["sights", "heritage", "slow-food"] });
       const u = used(p);
       for (const s of allStops(p)) if (s.fallback.rainCandidateId) expect(u.has(s.fallback.rainCandidateId)).toBe(false);
     }
   });
   it("still true after an edit", () => {
-    const p = make("Jaipur", { days: 2, hours: 8, moods: ["sights", "culture"] });
+    const p = make("Jaipur", { days: 2, hours: 8, moods: ["sights", "heritage"] });
     const r = applyIntent(p, "swap", { day: 0, stop: 1 });
     if (r.plan) {
       const u = used(r.plan);
@@ -188,7 +188,7 @@ describe("fallbacks and swaps stay consistent", () => {
   });
   it("rain options stay within ~5 km", () => {
     for (const city of ["Goa", "Jaipur"]) for (const days of [1, 3]) {
-      const p = make(city, { days, hours: 8, moods: ["sights", "culture", "slow-food"] });
+      const p = make(city, { days, hours: 8, moods: ["sights", "heritage", "slow-food"] });
       for (const s of allStops(p)) {
         const m = s.fallback.rain.match(/~([\d.]+) km away/);
         if (m) expect(Number(m[1])).toBeLessThanOrEqual(5);

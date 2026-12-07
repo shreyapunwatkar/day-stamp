@@ -6,7 +6,7 @@ const QUERIES = {
     { q: "top tourist attractions in {p}", moods: ["sights"] },
     { q: "best local lunch restaurants in {p}", moods: ["slow-food"], food: "lunch" },
     { q: "scenic viewpoint in {p}", moods: ["sights"], view: true },
-    { q: "museum in {p}", moods: ["culture"] },
+    { q: "museum in {p}", moods: ["heritage"] },
   ],
   "slow-food": [
     { q: "cafes in {p}", moods: ["slow-food"], food: "snack" },
@@ -15,9 +15,14 @@ const QUERIES = {
   ],
   sights: [{ q: "landmarks in {p}", moods: ["sights"] }],
   beach: [{ q: "beaches in {p}", moods: ["beach"], view: true }],
-  culture: [
-    { q: "heritage sites temples in {p}", moods: ["culture"] },
-    { q: "art gallery in {p}", moods: ["culture"] },
+  heritage: [
+    { q: "forts and palaces in {p}", moods: ["heritage", "sights"] },
+    { q: "heritage sites temples in {p}", moods: ["heritage"] },
+    { q: "art gallery in {p}", moods: ["heritage"] },
+  ],
+  hills: [
+    { q: "scenic viewpoints in {p}", moods: ["hills", "sights"], view: true },
+    { q: "nature walks and trails near {p}", moods: ["hills"], walk: true },
   ],
   shopping: [{ q: "markets and shopping streets in {p}", moods: ["shopping"], walk: true }],
   nightlife: [

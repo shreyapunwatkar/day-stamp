@@ -6,7 +6,7 @@ import { PostcardImage } from "../components/Photo";
 import { sceneFor } from "../lib/scene";
 import { FactList, SummaryTag, legText } from "../components/Trust";
 import { NavBar } from "../components/NavBar";
-import { PLACE_KINDS, generalBanner, type PlaceKind } from "../lib/general";
+import { generalBanner } from "../lib/general";
 
 const LETTER = { sight: "S", food: "F", view: "V", walk: "W" } as const;
 
@@ -51,7 +51,7 @@ function Ticket({ stop, n, sample, onStamp }: { stop: Stop; n: number; sample: b
 }
 
 export function PlanScreen() {
-  const { plan, day, setDay, stopIdx, setStopIdx, toggleStamp, go, setSheet, newTrip, changePlaceKind } = useApp();
+  const { plan, day, setDay, stopIdx, setStopIdx, toggleStamp, go, setSheet, newTrip } = useApp();
   const scroller = useRef<HTMLDivElement>(null);
 
   // Keep the visible card in sync with the stop the sheet edits.
@@ -104,12 +104,6 @@ export function PlanScreen() {
       {plan.general && (
         <section className="notice general-banner" role="status" aria-label="General plan">
           <p style={{ margin: 0 }}>{generalBanner(plan.general.kind)}</p>
-          <label className="kind-select">
-            <span>Place type{plan.general.guessed ? " (guessed)" : ""}</span>
-            <select value={plan.general.kind} onChange={(e) => changePlaceKind(e.target.value as PlaceKind)}>
-              {PLACE_KINDS.map((k) => <option key={k.id} value={k.id}>{k.label}</option>)}
-            </select>
-          </label>
         </section>
       )}
       {plan.notices.map((n, i) => <p key={i} className="notice" role="status">{n}</p>)}

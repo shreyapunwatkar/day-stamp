@@ -2,16 +2,16 @@
 import { DataUnavailable, cityPhoto, geocode, getCandidates, getLegs, mapsAvailable, type LegReq } from "./api";
 import { buildPlan, dayStartMinutes, retime } from "./planner";
 import { findSampleCity } from "../data/sample";
-import { generalDayOf, generalPool, kindFor } from "./general";
+import { generalDayOf, generalPool, guessKind, type PlaceKind } from "./general";
+import { BASIC_MOODS, keepAvailable, moodsFor } from "./moods";
+import { normalizeMoods } from "./types";
 import type { LatLng, Plan, TripInput } from "./types";
 
 export const STEPS = ["Finding places", "Checking hours and dates", "Working out routes", "Adding rain fallbacks"] as const;
 
 /** Keep only the fields the planner uses (drops a start city or "Who's going?" stored by older versions). */
 export function cleanInput(i: TripInput): TripInput {
-  const out: TripInput = { place: i.place, days: i.days, hours: i.hours, hotel: i.hotel, moods: i.moods };
-  if (i.placeKind) out.placeKind = i.placeKind;
-  return out;
+  return { place: i.place, days: i.days, hours: i.hours, hotel: i.hotel, moods: normalizeMoods(i.moods) };
 }
 
 export async function generatePlan(raw: TripInput, onStep: (i: number) => void = () => {}): Promise<Plan> {
@@ -21,6 +21,8 @@ export async function generatePlan(raw: TripInput, onStep: (i: number) => void =
   onStep(0);
   const live = await mapsAvailable();
   const sample = findSampleCity(place);
+  // Only moods this place offers (no Beach for Jaipur; the basics only for a place with no data).
+  input.moods = keepAvailable(input.moods, moodsFor(place, { live }));
   const notices: string[] = [];
   let plan: Plan | undefined;
 
@@ -90,8 +92,12 @@ export function placeName(place: string): string {
  * A general plan from the place's type, for a place with no sample and no Google data.
  * Stops name only a kind of place, every fact is "verify" and travel is a flat allowance.
  */
-export function buildGeneralPlan(input: TripInput, notices: string[] = []): Plan {
-  const { kind, guessed } = kindFor(input);
+export function buildGeneralPlan(input: TripInput, notices: string[] = [], kindOverride?: PlaceKind): Plan {
+  // The type is guessed from the name (City when there is no hint); it shapes the stops, not the moods.
+  const kind = kindOverride ?? guessKind(input.place).kind;
+  const guessed = !kindOverride;
+  // Nothing is known about the place's features, so only the basic moods apply.
+  input = { ...input, moods: keepAvailable(input.moods, BASIC_MOODS) };
   const n = [...notices];
   if (input.hotel?.trim()) n.push(`We can't place "${input.hotel.trim()}" without map data, so each day starts at the first stop.`);
   return buildPlan(input, {

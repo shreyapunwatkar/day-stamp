@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useApp } from "../store";
 import { chatOptions, parseIntent, type Intent } from "../lib/edits";
 import { MOODS, type Mood } from "../lib/types";
+import { moodsForPlan } from "../lib/moods";
 
 interface Msg { from: "me" | "bot"; text: string }
 
@@ -80,7 +81,7 @@ export function ChangeSheet() {
 
         <div className="eyebrow" style={{ marginTop: 6 }}>Trip moods</div>
         <div className="chips compact" role="group" aria-label="Trip moods" style={{ marginTop: 10 }}>
-          {MOODS.map((m) => (
+          {MOODS.filter((m) => !plan || moodsForPlan(plan).includes(m.id)).map((m) => (
             <button key={m.id} className="chip" aria-pressed={moods.includes(m.id)} onClick={() => setMoods((x) => (x.includes(m.id) ? x.filter((y) => y !== m.id) : [...x, m.id]))}>
               {m.label}
             </button>

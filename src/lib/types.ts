@@ -1,21 +1,27 @@
 // Shared plan model. Pure data: no DOM or React, so a native app can reuse it.
-import type { PlaceKind } from "./general";
 
 export type StopType = "sight" | "food" | "view" | "walk";
-export type Mood = "slow-food" | "sights" | "beach" | "culture" | "shopping" | "nightlife";
+export type Mood = "slow-food" | "sights" | "shopping" | "beach" | "heritage" | "hills" | "nightlife";
 export type Slot = "morning" | "midday" | "afternoon" | "evening" | "any";
 export type Meal = "lunch" | "dinner" | "snack";
 
 export const MOODS: { id: Mood; label: string }[] = [
-  { id: "slow-food", label: "Slow & food" },
+  { id: "slow-food", label: "Slow and food" },
   { id: "sights", label: "Sights" },
-  { id: "beach", label: "Beach" },
-  { id: "culture", label: "Culture" },
   { id: "shopping", label: "Shopping" },
+  { id: "beach", label: "Beach" },
+  { id: "heritage", label: "Forts and heritage" },
+  { id: "hills", label: "Hills and views" },
   { id: "nightlife", label: "Nightlife" },
 ];
 
-export const moodLabel = (m: Mood) => MOODS.find((x) => x.id === m)?.label ?? m;
+/** Older versions had a "culture" mood; it is now "heritage" (Forts and heritage). */
+export const normalizeMood = (m: string): Mood | undefined =>
+  m === "culture" ? "heritage" : MOODS.some((x) => x.id === m) ? (m as Mood) : undefined;
+export const normalizeMoods = (ms: readonly string[] = []): Mood[] =>
+  [...new Set(ms.map(normalizeMood).filter((m): m is Mood => !!m))];
+
+export const moodLabel = (m: Mood) => MOODS.find((x) => x.id === normalizeMood(m))?.label ?? m;
 
 /**
  * A fact about a place. Trust rule: a value is only shown when status is
@@ -103,8 +109,6 @@ export interface TripInput {
   hours: number;
   hotel?: string;
   moods: Mood[];
-  /** The closest place type, picked by the user. Used only for a general plan. */
-  placeKind?: PlaceKind;
 }
 
 
@@ -137,7 +141,7 @@ export interface Plan {
   pool: Candidate[]; // every candidate considered, used for edits and fallbacks
   origin: "sample" | "google" | "general";
   /** Set on a general plan: the place type it was built for, and whether that type was guessed from the name. */
-  general?: { kind: PlaceKind; guessed: boolean };
+  general?: { kind: "coastal" | "heritage" | "hill" | "city"; guessed: boolean };
   createdAt: string;
   notices: string[];
   photo?: PlacePhotoRef;
