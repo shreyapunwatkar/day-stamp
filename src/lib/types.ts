@@ -1,0 +1,134 @@
+// Shared plan model. Pure data: no DOM or React, so a native app can reuse it.
+
+export type StopType = "sight" | "food" | "view" | "walk";
+export type Mood = "slow-food" | "sights" | "beach" | "culture" | "shopping" | "nightlife";
+export type Slot = "morning" | "midday" | "afternoon" | "evening" | "any";
+export type Meal = "lunch" | "dinner" | "snack";
+
+export const MOODS: { id: Mood; label: string }[] = [
+  { id: "slow-food", label: "Slow & food" },
+  { id: "sights", label: "Sights" },
+  { id: "beach", label: "Beach" },
+  { id: "culture", label: "Culture" },
+  { id: "shopping", label: "Shopping" },
+  { id: "nightlife", label: "Nightlife" },
+];
+
+export const moodLabel = (m: Mood) => MOODS.find((x) => x.id === m)?.label ?? m;
+
+/**
+ * A fact about a place. Trust rule: a value is only shown when status is
+ * "checked" AND a source and date are present. "verify" facts show the label
+ * with a Verify tag and never the value.
+ */
+export interface Fact {
+  kind: "hours" | "price" | "rating" | "note" | "address";
+  label: string;
+  value?: string;
+  status: "checked" | "verify";
+  source?: string;
+  checkedOn?: string; // ISO date
+}
+
+export interface LatLng {
+  lat: number;
+  lng: number;
+}
+
+/** A place the planner may use. */
+export interface Candidate extends LatLng {
+  id: string;
+  name: string;
+  type: StopType;
+  moods: Mood[];
+  area: string;
+  minutes: number; // typical visit length
+  shortMinutes: number; // a quick version when short on time
+  shortTip: string;
+  indoor: boolean;
+  slot: Slot;
+  meal?: Meal;
+  why: string; // one-line reason it is worth it
+  facts: Fact[];
+  photoName?: string; // Google Places photo resource name
+  photoCredit?: string;
+  origin: "sample" | "google";
+}
+
+export interface Leg {
+  mode: "walk" | "drive";
+  km: number;
+  minutes: number;
+  source: "estimate" | "google-routes";
+  fromId?: string; // candidate id of the stop (or "hotel") this leg starts at
+}
+
+export interface Fallback {
+  rain: string;
+  rainCandidateId?: string;
+  short: string;
+}
+
+export interface Stop extends LatLng {
+  id: string; // unique within a plan
+  candidateId: string;
+  name: string;
+  type: StopType;
+  area: string;
+  indoor: boolean;
+  meal?: Meal;
+  start: number; // minutes after midnight
+  minutes: number;
+  reason: string;
+  why: string[]; // longer explanation for "Why here?"
+  fallback: Fallback;
+  facts: Fact[];
+  leg?: Leg; // from the previous stop (or hotel)
+  stamped?: boolean;
+}
+
+export interface Day {
+  index: number;
+  stops: Stop[];
+}
+
+export interface TripInput {
+  place: string;
+  from?: string;
+  days: number;
+  hours: number;
+  hotel?: string;
+  moods: Mood[];
+}
+
+export interface StartLeg {
+  from: string;
+  km: number;
+  minutes: number;
+  source: "estimate" | "google-routes";
+}
+
+export interface SavedNearby {
+  id: string;
+  name: string;
+  km: number;
+  walkMinutes: number;
+  nearStopId: string;
+}
+
+export interface Plan {
+  id: string;
+  input: TripInput;
+  placeLabel: string;
+  center: LatLng;
+  hotel?: LatLng & { label: string };
+  days: Day[];
+  pool: Candidate[]; // every candidate considered, used for edits and fallbacks
+  origin: "sample" | "google";
+  createdAt: string;
+  notices: string[];
+  startLeg?: StartLeg;
+  photo?: { name: string; credit?: string };
+  savedNearby: SavedNearby[];
+  checkedInStopId?: string;
+}
