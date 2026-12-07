@@ -6,8 +6,9 @@
   --glow-b: #f6e5bf;
   --glow-c: #bdd3f1;
   --ink: #12131f;
-  --ink-2: #44475c;
-  --ink-3: #74778d;
+  /* Muted text kept at 4.5:1 or better on every light theme and glass surface. */
+  --ink-2: #383b4f;
+  --ink-3: #55586c;
   --card: rgba(255, 255, 255, 0.55);
   --card-strong: rgba(255, 255, 255, 0.82);
   --card-border: rgba(255, 255, 255, 0.85);
@@ -158,7 +159,7 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 38px;
+  height: 44px;
   padding: 0 16px;
   border-radius: 999px;
   background: var(--card-strong);
@@ -169,8 +170,7 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
   font-weight: 600;
   box-shadow: var(--shadow);
 }
-.pill.small { height: 30px; padding: 0 12px; font-size: 12px; }
-.greet { display: block; margin-top: 4px; font-size: 15px; font-weight: 600; letter-spacing: -0.01em; color: var(--ink); max-width: 190px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pill.small { height: 44px; padding: 0 16px; font-size: 13px; }
 
 /* ---------- Glass ---------- */
 .glass {
@@ -197,7 +197,6 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 }
 .field input::placeholder { color: var(--ink-3); opacity: 1; font-weight: 500; }
 .field .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.link-btn { font-size: 12.5px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; color: var(--ink-2); }
 
 .big-num { font-family: "Instrument Serif", Georgia, serif; font-style: italic; font-size: 30px; line-height: 1; margin-top: 2px; }
 .round-btn {
@@ -227,7 +226,7 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 .chip[aria-pressed="true"] { background: var(--strong); color: var(--on-strong); border-color: transparent; }
 .chip:active { transform: scale(0.97); }
 .chips.compact { gap: 8px; }
-.chips.compact .chip { height: 40px; padding: 0 16px; font-size: 13.5px; }
+.chips.compact .chip { height: 44px; padding: 0 16px; font-size: 13.5px; }
 
 /* CTA */
 .cta-wrap { position: fixed; left: 0; right: 0; bottom: calc(18px + env(safe-area-inset-bottom)); z-index: 20; display: flex; justify-content: center; pointer-events: none; }
@@ -304,18 +303,7 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 .postcard .photo-top { position: absolute; top: 10px; left: 10px; right: 10px; display: flex; justify-content: space-between; z-index: 2; }
 .postcard .photo-top .pill { background: rgba(255,255,255,.92); color: #12131f; border-color: transparent; backdrop-filter: none; }
 .postcard h1 { margin: 16px 6px 2px; font-size: 32px; line-height: 1.05; color: var(--postcard-ink); }
-.postcard .sub { margin: 0 6px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-.postmark {
-  position: absolute; right: 22px; top: 66px; z-index: 2;
-  width: 66px; height: 66px; border-radius: 50%;
-  border: 2px solid rgba(34, 56, 154, 0.6);
-  color: rgba(34, 56, 154, 0.8);
-  display: grid; place-items: center; text-align: center;
-  font-size: 8.5px; font-weight: 700; letter-spacing: 0.14em; line-height: 1.3;
-  transform: rotate(-14deg);
-  background: rgba(255,255,255,.08);
-}
-.postmark::after { content: ""; position: absolute; left: -50px; top: 20px; width: 48px; height: 22px; background: repeating-linear-gradient(transparent 0 5px, rgba(34,56,154,.4) 5px 7px); }
+.postcard .sub { margin: 0 6px; }
 
 /* ---------- Day chips ---------- */
 .days-row { display: flex; gap: 10px; margin: 22px 0 0; overflow-x: auto; padding: 4px 2px 6px; scrollbar-width: none; }
@@ -377,9 +365,10 @@ details.facts-wrap summary { cursor: pointer; font-size: 12px; font-weight: 600;
 /* ---------- Actions row and tabs ---------- */
 .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 8px; }
 .actions .btn { height: 66px; font-size: 15px; }
-.tabs-wrap { margin-top: auto; padding-top: 28px; display: flex; justify-content: center; }
+.tabs-wrap { margin-top: auto; padding-top: 28px; display: flex; justify-content: center; position: sticky; bottom: 14px; z-index: 20; pointer-events: none; }
+.tabs-wrap .tabs { pointer-events: auto; }
 .tabs { display: flex; gap: 4px; padding: 5px; border-radius: 999px; background: var(--card-strong); border: 1px solid var(--card-border); box-shadow: 0 10px 30px rgba(30,30,60,.15); backdrop-filter: blur(var(--blur)); -webkit-backdrop-filter: blur(var(--blur)); }
-.tabs button { height: 40px; padding: 0 20px; border-radius: 999px; font-size: 13px; font-weight: 600; color: var(--ink-2); }
+.tabs button { height: 44px; min-width: 88px; padding: 0 20px; border-radius: 999px; font-size: 13px; font-weight: 600; color: var(--ink-2); }
 .tabs button[aria-current="page"] { background: var(--strong); color: var(--on-strong); }
 
 /* ---------- Lists (check-in, nearby) ---------- */
@@ -459,14 +448,8 @@ details.facts-wrap summary { cursor: pointer; font-size: 12px; font-weight: 600;
 .divider { display: flex; align-items: center; gap: 12px; margin: 18px 0; font-size: 12px; color: var(--ink-3); }
 .divider::before, .divider::after { content: ""; flex: 1; border-top: 1px solid var(--perf); }
 .g-logo { width: 20px; height: 20px; }
-.seg { display: flex; padding: 4px; border-radius: 999px; background: var(--card); border: 1px solid var(--card-border); margin-top: 18px; }
-.seg button { flex: 1; height: 40px; border-radius: 999px; font-size: 13px; font-weight: 600; color: var(--ink-2); }
-.seg button[aria-pressed="true"] { background: var(--strong); color: var(--on-strong); }
 
-.saved-list .list-row .name small { display: block; font-weight: 500; color: var(--ink-3); font-size: 12px; margin-top: 2px; }
 
-/* On short screens (e.g. inside an app with a top bar) the stamp would cover the mood chips. */
-@media (max-height: 830px) { .cta-stamp { display: none; } }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
@@ -488,7 +471,7 @@ details.facts-wrap summary { cursor: pointer; font-size: 12px; font-weight: 600;
 .profile-name { margin: 0; font-size: 32px; line-height: 1.05; overflow-wrap: anywhere; }
 .trip-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
 .trip-row { display: flex; align-items: center; gap: 8px; padding: 12px 14px 12px 20px; border-radius: 22px; min-height: 64px; }
-.trip-open { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: space-between; text-align: left; font-weight: 600; font-size: 16px; }
+.trip-open { min-height: 44px; flex: 1; min-width: 0; display: flex; align-items: center; justify-content: space-between; text-align: left; font-weight: 600; font-size: 16px; }
 .trip-open .name small { display: block; font-weight: 500; color: var(--ink-3); font-size: 12px; margin-top: 2px; }
 .trip-actions { display: flex; gap: 6px; flex: none; }
 .trip-confirm { flex: 1; display: grid; gap: 8px; }
@@ -496,4 +479,5 @@ details.facts-wrap summary { cursor: pointer; font-size: 12px; font-weight: 600;
 .btn.ghost { background: transparent; box-shadow: none; border-color: transparent; }
 .guest-note { margin-top: 12px; }
 .trips-empty { margin: 0 2px; }
-.home-link { text-decoration: underline; text-underline-offset: 3px; }
+.theme-field { margin-top: 14px; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 56px; }
+.theme-field select { min-height: 44px; min-width: 150px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--card-border); background: var(--card-strong); color: var(--ink); font: inherit; font-weight: 600; font-size: 15px; }

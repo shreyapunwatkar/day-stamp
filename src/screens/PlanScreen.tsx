@@ -5,8 +5,7 @@ import { dayTotals, fmtDuration, fmtTime } from "../lib/planner";
 import { PostcardImage } from "../components/Photo";
 import { sceneFor } from "../lib/scene";
 import { FactList, SummaryTag, legText } from "../components/Trust";
-import { Stamp } from "../components/Stamps";
-import { Tabs } from "../components/Tabs";
+import { NavBar } from "../components/NavBar";
 
 const LETTER = { sight: "S", food: "F", view: "V", walk: "W" } as const;
 
@@ -49,7 +48,7 @@ function Ticket({ stop, n, sample, onStamp }: { stop: Stop; n: number; sample: b
 }
 
 export function PlanScreen() {
-  const { plan, day, setDay, stopIdx, setStopIdx, toggleStamp, go, setSheet, savePlan, savedIds, account, newTrip } = useApp();
+  const { plan, day, setDay, stopIdx, setStopIdx, toggleStamp, go, setSheet, newTrip } = useApp();
   const scroller = useRef<HTMLDivElement>(null);
 
   // Keep the visible card in sync with the stop the sheet edits.
@@ -74,7 +73,6 @@ export function PlanScreen() {
   const totals = dayTotals(d);
   const stamped = d.stops.filter((s) => s.stamped).length;
   const moods = plan.input.moods.map(moodLabel).join(", ") || "Any mood";
-  const saved = !!account && savedIds.includes(plan.id);
   const first = d.stops[0];
 
   return (
@@ -84,23 +82,11 @@ export function PlanScreen() {
           <PostcardImage photo={plan.photo} scene={sceneFor(plan)} place={plan.placeLabel} />
           <div className="photo-top">
             <button className="pill small" onClick={newTrip}>← New trip</button>
-            <span className="pill small">{fmtDuration(totals.minutes)} planned</span>
           </div>
         </div>
-        <div className="postmark" aria-hidden>
-          {plan.placeLabel.toUpperCase().slice(0, 10)}
-          <br />
-          {new Date(plan.createdAt).getFullYear()}
-        </div>
         <h1 className="serif">Postcard from {plan.placeLabel}</h1>
-        <div className="sub">
-          <span className="small muted">Day {d.index + 1} of {plan.days.length} · {moods}</span>
-          <button className="pill small" onClick={savePlan} aria-pressed={saved} disabled={saved}>
-            {saved ? "Saved ✓" : "Save plan"}
-          </button>
-        </div>
+        <p className="sub small muted">{moods}</p>
       </section>
-      <Stamp kind="ring" size="s4" style={{ top: 330, right: 24, zIndex: 3 }} />
 
       {plan.days.length > 1 && (
         <div className="days-row" role="group" aria-label="Days">
@@ -147,7 +133,7 @@ export function PlanScreen() {
         <button className="btn dark" onClick={() => setSheet(true)} disabled={!d.stops.length}>Change it</button>
       </div>
       <span className="sr-only">Showing stop {stopIdx + 1}</span>
-      <Tabs />
+      <NavBar />
     </main>
   );
 }

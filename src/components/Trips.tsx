@@ -1,10 +1,16 @@
 import { useState } from "react";
 import { useApp } from "../store";
 import type { Plan } from "../lib/types";
-import { authConfigured } from "../lib/firebase";
 
 const tripLine = (p: Plan) =>
   `${p.days.length} day${p.days.length === 1 ? "" : "s"} · ${p.input.hours} h a day`;
+
+const label = (p: Plan) => (
+  <span className="name">
+    {p.placeLabel}
+    <small>{tripLine(p)} · {new Date(p.createdAt).toLocaleDateString(undefined, { day: "numeric", month: "short" })}</small>
+  </span>
+);
 
 export function LastTripCard({ onOpen }: { onOpen: () => void }) {
   const { plan } = useApp();
@@ -29,7 +35,7 @@ export function TripList({ trips, onDelete, empty, scope = "device" }: {
 }) {
   const { openSaved } = useApp();
   const [confirm, setConfirm] = useState<string>();
-  if (!trips.length) return <p className="small muted trips-empty">{empty}</p>;
+  if (!trips.length) return <p className="trips-empty">{empty}</p>;
   return (
     <ul className="trip-list">
       {trips.map((p) => (
@@ -48,13 +54,15 @@ export function TripList({ trips, onDelete, empty, scope = "device" }: {
             </div>
           ) : (
             <>
-              <button type="button" className="trip-open" onClick={() => openSaved(p)} aria-label={`Open ${p.placeLabel}, ${tripLine(p)}`}>
-                <span className="name">
-                  {p.placeLabel}
-                  <small>{tripLine(p)} · {new Date(p.createdAt).toLocaleDateString(undefined, { day: "numeric", month: "short" })}</small>
-                </span>
-                {!onDelete && <span aria-hidden>→</span>}
-              </button>
+              {/* Home: the whole row opens the trip. Profile: plain text, with Open and Delete buttons. */}
+              {onDelete ? (
+                <span className="trip-open">{label(p)}</span>
+              ) : (
+                <button type="button" className="trip-open" onClick={() => openSaved(p)} aria-label={`Open ${p.placeLabel}, ${tripLine(p)}`}>
+                  {label(p)}
+                  <span aria-hidden>→</span>
+                </button>
+              )}
               {onDelete && (
                 <span className="trip-actions">
                   <button type="button" className="pill small" onClick={() => openSaved(p)} aria-label={`Open ${p.placeLabel}`}>Open</button>
@@ -66,18 +74,6 @@ export function TripList({ trips, onDelete, empty, scope = "device" }: {
         </li>
       ))}
     </ul>
-  );
-}
-
-/** Guests: plans live in this browser only. */
-export function GuestNote() {
-  const { account } = useApp();
-  if (account?.kind !== "guest") return null;
-  return (
-    <p className="small muted guest-note" data-testid="guest-note">
-      Guest trips are saved on this device only. They won't sync to your other devices
-      {authConfigured ? " unless you continue with Google." : " until Google sign-in is connected."}
-    </p>
   );
 }
 

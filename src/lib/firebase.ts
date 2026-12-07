@@ -52,7 +52,7 @@ export async function savePlan(uid: string, plan: Plan) {
   });
 }
 export async function listPlans(uid: string): Promise<Plan[]> {
-  const snap = await getDocs(query(collection(getFirestore(fb()), "users", uid, "plans"), orderBy("savedAt", "desc"), limit(20)));
+  const snap = await getDocs(query(collection(getFirestore(fb()), "users", uid, "plans"), orderBy("savedAt", "desc"), limit(100)));
   return snap.docs.map((d) => JSON.parse(d.data().data) as Plan);
 }
 export const deletePlan = (uid: string, id: string) => deleteDoc(doc(getFirestore(fb()), "users", uid, "plans", id));

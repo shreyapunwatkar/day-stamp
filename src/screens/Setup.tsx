@@ -1,46 +1,25 @@
 import { useApp } from "../store";
 import { MOODS, type Mood } from "../lib/types";
-import { themeLabel } from "../lib/themes";
-import { greeting } from "../lib/guest";
 import { Stamp } from "../components/Stamps";
 import { ProfileButton } from "../components/Trips";
 
-export function ThemeButton() {
-  const { theme, cycleTheme } = useApp();
-  return (
-    <button className="pill" onClick={cycleTheme} aria-label={`Theme: ${themeLabel(theme)}. Change theme`}>
-      Theme: {themeLabel(theme)}
-    </button>
-  );
-}
-
 export function Setup() {
-  const { input, setInput, startPlan, account, go, setToast } = useApp();
+  const { input, setInput, startPlan, go, setToast } = useApp();
   const place = input.place.trim();
   const fill = ((input.hours - 2) / 10) * 100;
-
 
   const toggleMood = (m: Mood) =>
     setInput({ moods: input.moods.includes(m) ? input.moods.filter((x) => x !== m) : [...input.moods, m] });
 
-
   return (
     <main className="app no-tabs">
-      <Stamp kind="hills" size="s2" style={{ top: -26, left: 2 }} />
-      <Stamp kind="sun" size="s2" style={{ top: 82, right: 16, zIndex: 2 }} />
-
-      <header className="header" style={{ marginTop: 30, zIndex: 4 }}>
-        {/* Home and the profile replace the old "Your trips" list here. */}
-        <span>
-          <button type="button" className="eyebrow home-link" onClick={() => go("home")}>← Home</button>
-          {account && <span className="greet" data-testid="greeting">{greeting(account.name)}</span>}
-        </span>
-        <span className="header-actions">
-          <ThemeButton />
-          <ProfileButton />
-        </span>
+      <header className="header" style={{ marginTop: 26 }}>
+        <button type="button" className="pill small" onClick={() => go("home")}>← Home</button>
+        <ProfileButton />
       </header>
 
+      {/* The one decorative element: right of the heading, clear of the header and the form. */}
+      <Stamp kind="hills" size="s2" className="deco" style={{ top: 104, right: 18 }} />
       <h1 className="display" style={{ margin: "18px 0 16px" }}>
         Where are <em>you going?</em>
       </h1>

@@ -46,9 +46,10 @@ describe("Google account: Delete", () => {
   it("deletes the trip from the account (all devices), and from this device's last trip", async () => {
     localStorage.setItem(LAST_TRIPS_KEY, JSON.stringify({ [googleOwner("u1")]: goa }));
     render(<App />);
-    await userEvent.click(await screen.findByRole("button", { name: /profile: shreya p/i }));
-    expect(screen.getByText(/signed in with google/i)).toBeTruthy();
-    expect(screen.getByTestId("delete-note").textContent).toMatch(/removes a trip from your google account, not just this device.*gone on all your devices/i);
+    await userEvent.click(await screen.findByRole("button", { name: "Profile" }));
+    expect(screen.getByText("Google account")).toBeTruthy();
+    expect(screen.getByTestId("delete-note").textContent).toBe("Delete removes a trip from your Google account, on all your devices.");
+    expect(screen.queryByTestId("guest-note")).toBeNull();
 
     await userEvent.click(await screen.findByRole("button", { name: "Delete Goa" }));
     const ask = screen.getByRole("group", { name: /delete your goa trip/i });
@@ -66,7 +67,7 @@ describe("Google account: Delete", () => {
   it("if the account delete fails, the trip stays and the error is shown", async () => {
     fb.deletePlan.mockRejectedValueOnce(new Error("No connection."));
     render(<App />);
-    await userEvent.click(await screen.findByRole("button", { name: /profile: shreya p/i }));
+    await userEvent.click(await screen.findByRole("button", { name: "Profile" }));
     await userEvent.click(await screen.findByRole("button", { name: "Delete Jaipur" }));
     await userEvent.click(within(screen.getByRole("group", { name: /delete your jaipur trip/i })).getByRole("button", { name: "Delete" }));
     expect(await screen.findByText(/couldn't delete: no connection/i)).toBeTruthy();

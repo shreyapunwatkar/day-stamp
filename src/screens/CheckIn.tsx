@@ -4,7 +4,7 @@ import type { Stop } from "../lib/types";
 import { fmtTime } from "../lib/planner";
 import { mapsAvailable, staticMapUrl } from "../lib/api";
 import { legText } from "../components/Trust";
-import { Tabs } from "../components/Tabs";
+import { NavBar } from "../components/NavBar";
 
 /** Small map for the Today screen only. Google static map when live, a schematic otherwise. */
 function TodayMap({ stops, here }: { stops: Stop[]; here: number }) {
@@ -52,10 +52,7 @@ export function CheckIn() {
 
   return (
     <main className="app has-tabs">
-      <div style={{ marginTop: 26 }}>
-        <button className="pill small" onClick={() => go("plan")}>← Route</button>
-      </div>
-      <p className="eyebrow" style={{ margin: "28px 0 6px" }}>Where are you? · Day {d.index + 1}</p>
+      <p className="eyebrow" style={{ margin: "40px 0 6px" }}>Where are you? · Day {d.index + 1}</p>
       <h1 className="display inline" style={{ fontSize: 34 }}>Pick your <em>stop</em></h1>
       <p className="small muted" style={{ margin: "8px 0 20px" }}>Tap the nearest stop. Nothing is tracked.</p>
 
@@ -72,7 +69,7 @@ export function CheckIn() {
       <section className="glass card" style={{ marginTop: 18 }} aria-live="polite">
         <div className="eyebrow">Next leg</div>
         {hereIdx < 0 ? (
-          <p className="small" style={{ margin: "8px 0 0" }}>Pick the stop you are closest to. Nothing is tracked.</p>
+          <p className="small" style={{ margin: "8px 0 0" }}>Pick a stop to see the next leg.</p>
         ) : next ? (
           <>
             <p style={{ margin: "8px 0 2px", fontWeight: 600 }}>{next.name} at {fmtTime(next.start)}</p>
@@ -86,7 +83,7 @@ export function CheckIn() {
           <button className="btn block" style={{ marginTop: 14, height: 50 }} onClick={() => go("nearby")}>See what's nearby</button>
         )}
       </section>
-      <Tabs />
+      <NavBar />
     </main>
   );
 }

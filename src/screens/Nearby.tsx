@@ -3,7 +3,7 @@ import { useApp } from "../store";
 import { getNearby, mapsAvailable } from "../lib/api";
 import { haversineKm, walkMinutes } from "../lib/planner";
 import type { LatLng, Plan } from "../lib/types";
-import { Tabs } from "../components/Tabs";
+import { NavBar } from "../components/NavBar";
 
 interface Item {
   id: string;
@@ -32,7 +32,7 @@ function fromPlanData(plan: Plan, at: LatLng): { items: Item[]; farther: boolean
 }
 
 export function Nearby() {
-  const { plan, day, stopIdx, toggleNearby } = useApp();
+  const { plan, day, stopIdx, toggleNearby, go } = useApp();
   const [items, setItems] = useState<Item[] | null>(null);
   const [notice, setNotice] = useState<string>();
 
@@ -80,7 +80,10 @@ export function Nearby() {
 
   return (
     <main className="app has-tabs">
-      <p className="eyebrow" style={{ margin: "40px 0 6px" }}>Near your stop{anchor ? `: ${anchor.name}` : ""}</p>
+      <div style={{ marginTop: 26 }}>
+        <button className="pill small" onClick={() => go("checkin")}>← Your stop</button>
+      </div>
+      <p className="eyebrow" style={{ margin: "24px 0 6px" }}>Near your stop{anchor ? `: ${anchor.name}` : ""}</p>
       <h1 className="display inline" style={{ fontSize: 36, marginBottom: 18 }}>Nearby <em>finds</em></h1>
 
       {notice && <p className="notice" role="status">{notice}</p>}
@@ -133,7 +136,7 @@ export function Nearby() {
           <p className="small">{plan.savedNearby.map((s) => `${s.name} (~${s.km} km)`).join(" · ")}</p>
         </section>
       )}
-      <Tabs />
+      <NavBar />
     </main>
   );
 }

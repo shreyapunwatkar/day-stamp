@@ -1,29 +1,23 @@
 import { useApp } from "../store";
 import { Stamp } from "../components/Stamps";
-import { GuestNote, LastTripCard, ProfileButton, TripList } from "../components/Trips";
-import { ThemeButton } from "./Setup";
+import { LastTripCard, TripList } from "../components/Trips";
+import { NavBar } from "../components/NavBar";
 
-/** Returning users open here: the last trip, a new trip, and past trips. */
+/** Returning users open here. One primary button: Plan a new trip. */
 export function Home() {
   const { account, savedPlans, plan, continueLastTrip, go } = useApp();
   if (!account) return null;
   const first = account.name.trim().split(/\s+/)[0];
   return (
-    <main className="app no-tabs">
-      <Stamp kind="hills" size="s2" style={{ top: -26, left: 2 }} />
-      <header className="header" style={{ marginTop: 30, zIndex: 4 }}>
-        <span className="eyebrow">Day plan</span>
-        <span className="header-actions">
-          <ThemeButton />
-          <ProfileButton />
-        </span>
-      </header>
-
-      <h1 className="display" style={{ margin: "40px 0 22px" }}>
+    <main className="app has-tabs">
+      {/* The one decorative element, top right, clear of the heading and every control. */}
+      <Stamp kind="hills" size="s2" className="deco" style={{ top: 18, right: 14 }} />
+      <p className="eyebrow" style={{ marginTop: 34 }}>Day plan</p>
+      <h1 className="display" style={{ margin: "34px 0 22px" }}>
         Welcome back, <em>{first}</em>
       </h1>
 
-      {plan && <LastTripCard onOpen={() => continueLastTrip()} />}
+      {plan && <LastTripCard onOpen={continueLastTrip} />}
 
       <button type="button" className="btn dark block" style={{ marginTop: plan ? 14 : 0, height: 60 }} onClick={() => go("setup")}>
         Plan a new trip
@@ -31,9 +25,9 @@ export function Home() {
 
       <section aria-labelledby="past-title" style={{ marginTop: 30 }}>
         <h2 id="past-title" className="eyebrow" style={{ margin: "0 2px 10px" }}>Past trips</h2>
-        <TripList trips={savedPlans} empty="No saved trips yet. Make a plan and tap Save plan, and it shows up here." />
-        <GuestNote />
+        <TripList trips={savedPlans} empty="No trips yet" />
       </section>
+      <NavBar />
     </main>
   );
 }

@@ -14,7 +14,8 @@ export interface Guest {
 
 export const GUEST_KEY = "dp.guest";
 export const MAX_NAME = 40;
-const MAX_GUEST_PLANS = 20;
+/** Trips kept per name on a device (about 20–30 KB each). */
+const MAX_GUEST_PLANS = 60;
 
 /** Clean a typed name: remove control and format characters, collapse spaces, trim. */
 export function cleanName(raw: string): string {
@@ -134,7 +135,7 @@ function writeTrips(store: KeyValueStore, trips: GuestTrip[]) {
   else store.removeItem(GUEST_TRIPS_KEY);
 }
 
-/** Save (or update) a plan for this owner, newest first, at most 20 each. */
+/** Save (or update) a plan for this owner, newest first, at most 60 each. */
 export function saveGuestPlan(store: KeyValueStore, owner: string, plan: Plan): Plan[] {
   const all = listAllGuestTrips(store);
   const mine = [plan, ...all.filter((t) => t.owner === owner && t.plan.id !== plan.id).map((t) => t.plan)].slice(0, MAX_GUEST_PLANS);

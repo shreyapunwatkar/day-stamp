@@ -1,6 +1,6 @@
 # Day Plan
 
-A mobile-first web app (390 px wide) that plans city days for a traveller: welcome or home → setup → generating → postcard plan with ticket cards → check-in → nearby, plus a "Change the plan" sheet. The welcome screen offers Google sign-in, then a name-only guest option.
+A mobile-first web app (390 px wide) that plans city days for a traveller: welcome or home → setup → generating → postcard plan with ticket cards → check-in → nearby, plus a "Change the plan" sheet and a profile. The welcome screen offers Google sign-in, then a name-only guest option. Home, Plan and Profile share a bottom bar; nearby is reached from check-in.
 
 ## Run it
 
@@ -28,13 +28,15 @@ With no keys, the app runs on the stored **Goa** and **Jaipur** samples. Other p
 - `src/lib/planner.ts`: deterministic planner. It scores places by mood, time of day and distance, puts lunch at 12:15–2:30 and dinner after 7, keeps each day within its hours, and never repeats a place across days. Every stop gets a reason, a start time, a duration, a rain fallback (nearest indoor alternative) and a short-time version.
 - `src/lib/edits.ts`: "Shorter lunch", "Indoors instead", "Less walking", "Why here?", swap, skip, start later and add food. Free text is matched by keyword rules (no AI).
 - `server/`: Express proxy for Google with caching. It returns `503 maps_unavailable` with a readable message when the key is missing, and the UI shows that message.
-- Firebase Auth (Google sign-in; no email or password fields) and Firestore. With Google, saved plans are private to the user and open on any device.
+- Firebase Auth (Google sign-in; no email or password fields) and Firestore. With Google, trips are private to the user and open on any device.
 - First visit opens on Welcome (Google on top, then a name-only guest option), then Setup. A returning user (signed in, or a guest name saved on this device) opens on Home: "Continue last trip" when there is one, "Plan a new trip" and Past trips. Every screen past Welcome needs an account or a guest name.
-- Trips on a device belong to whoever saved them: `guest:<name>` (letter case and extra spaces ignored) or `google:<uid>`. Saved trips (`dp.guestTrips`) and the last open trip (`dp.lastTrips`, one per person) are shown only to that name or account; a different name on the same device sees none of them. A name is not a password: anyone who types the same name on this device sees that name's trips. Trips saved before owners existed are given to the guest name saved on the device at upgrade time; with no name saved they are kept as unclaimed and shown to nobody.
+- Every planned trip is kept automatically (no Save button): for a guest under their name on this device (up to 60 per name), for Google in the account (saved shortly after each change, up to 100 listed). Past trips lists all of them; with none it says "No trips yet".
+- Home, Plan (with its check-in and nearby pages) and Profile share one bottom bar: Home, Plan, Profile. Plan opens the current trip, or Setup when there is none. Each screen has one primary button and at most one decorative stamp, kept clear of text and controls. Tap targets are at least 44 px and text meets WCAG AA contrast in all eight themes.
+- Trips on a device belong to whoever saved them: `guest:<name>` (letter case and extra spaces ignored) or `google:<uid>`. Trips (`dp.guestTrips`) and the last open trip (`dp.lastTrips`, one per person) are shown only to that name or account; a different name on the same device sees none of them. A name is not a password: anyone who types the same name on this device sees that name's trips. Trips saved before owners existed are given to the guest name saved on the device at upgrade time; with no name saved they are kept as unclaimed and shown to nobody.
 - Delete: for a guest, removes the trip from this device only. For a Google account, deletes `users/{uid}/plans/{id}` from Firestore, so it is gone on every device, and also clears it as this device's last trip.
-- Profile: the name, Past trips (open or delete each, with a confirm step) and Sign out. Sign out always clears the guest name; if this person has trips on this device it asks first whether to keep or delete them (only theirs). Plans in a Google account stay in the account.
-- "← New trip" clears the current plan; saved trips stay in Past trips.
-- Guest mode (`src/lib/guest.ts`): a name only. The name and any plans saved as a guest stay in this browser's `localStorage` and are never sent anywhere. The greeting uses the first name ("Hi Shreya"). "Not <name>?" forgets the name and keeps the device's plans.
+- Profile: the name, account type, theme, Past trips (open or delete each, with a confirm step), one line on what Delete removes, one line on guest trips, and Sign out. Sign out always clears the guest name; if this person has trips on this device it asks first whether to keep or delete them (only theirs). Trips in a Google account stay in the account.
+- "← New trip" clears the current plan; it stays in Past trips.
+- Guest mode (`src/lib/guest.ts`): a name only. The name and the guest's trips stay in this browser's `localStorage` and are never sent anywhere. Home greets with the first name ("Welcome back, Shreya"). Signing out in Profile forgets the name and asks before deleting any trips.
 
 ## Trust rules
 
@@ -46,4 +48,4 @@ With no keys, the app runs on the stored **Goa** and **Jaipur** samples. Other p
 
 ## Themes
 
-Lavender (default), Sand, Mint, Peach, Sky, Rose, Dark and Midnight. The header button cycles through them and the choice is remembered in `localStorage`. Dark themes use solid surfaces instead of glass. Motion stops under `prefers-reduced-motion`.
+Lavender (default), Sand, Mint, Peach, Sky, Rose, Dark and Midnight. Pick one in Profile; the choice is remembered in `localStorage`. Dark themes use solid surfaces instead of glass. Motion stops under `prefers-reduced-motion`.

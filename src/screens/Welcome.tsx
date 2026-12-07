@@ -2,7 +2,6 @@ import { useState } from "react";
 import { useApp } from "../store";
 import { authConfigured, signInGoogle } from "../lib/firebase";
 import { Stamp } from "../components/Stamps";
-import { ThemeButton } from "./Setup";
 
 const GoogleLogo = () => (
   <svg className="g-logo" viewBox="0 0 48 48" aria-hidden>
@@ -37,14 +36,11 @@ export function Welcome() {
 
   return (
     <main className="app no-tabs welcome">
-      <Stamp kind="sun" size="s2" style={{ top: 96, right: 22 }} />
-      <Stamp kind="hills" size="s2" style={{ top: -26, left: 2 }} />
-      <header className="header" style={{ marginTop: 30, zIndex: 4 }}>
-        <span className="eyebrow">Day plan</span>
-        <ThemeButton />
-      </header>
+      {/* The one decorative element, top right, clear of the heading and every control. */}
+      <Stamp kind="hills" size="s2" className="deco" style={{ top: 18, right: 14 }} />
+      <p className="eyebrow" style={{ marginTop: 34 }}>Day plan</p>
 
-      <h1 className="display" style={{ margin: "54px 0 10px" }}>
+      <h1 className="display" style={{ margin: "34px 0 10px" }}>
         Plan a day <em>that fits</em>
       </h1>
       <p className="small muted" style={{ margin: "0 0 22px" }}>
@@ -91,10 +87,10 @@ export function Welcome() {
           Continue as guest
         </button>
         <p id="guest-note" className="small muted" style={{ marginTop: 12 }}>
-          Your name is saved on this device only. As a guest, plans you save stay on this device.
+          As a guest, your name and trips stay on this device.
         </p>
       </form>
-      <p className="small muted" style={{ marginTop: 8 }}>With Google, plans you save are private to you and open on any device.</p>
+      <p className="small muted" style={{ marginTop: 6 }}>With Google, your trips are private to you and open on any device.</p>
     </main>
   );
 }
