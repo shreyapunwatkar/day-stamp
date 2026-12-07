@@ -66,7 +66,10 @@ export function ChangeSheet() {
         {options.map((o) => (
           <button key={o.intent} className="option" disabled={o.disabled} onClick={() => run(o.intent, o.title)}>
             <b>{o.title}</b>
-            <span>{o.detail}</span>
+            <span>
+              {o.detail}
+              {o.verify && <> <span className="tag verify">Verify</span></>}
+            </span>
           </button>
         ))}
 

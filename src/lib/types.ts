@@ -67,6 +67,8 @@ export interface Leg {
 export interface Fallback {
   rain: string;
   rainCandidateId?: string;
+  /** The rain option relies on an unchecked "indoor" hint, so it is shown with a Verify tag. */
+  rainVerify: boolean;
   short: string;
 }
 
@@ -124,7 +126,11 @@ export interface SavedNearby {
   nearStopId: string;
 }
 
+/** Bump when stored plans must be rebuilt (e.g. wording rules changed). */
+export const PLAN_VERSION = 2;
+
 export interface Plan {
+  version?: number;
   id: string;
   input: TripInput;
   placeLabel: string;

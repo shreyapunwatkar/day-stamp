@@ -29,7 +29,10 @@ function Ticket({ stop, n, sample, onStamp }: { stop: Stop; n: number; sample: b
       </div>
       <p className="reason">{stop.reason}</p>
       <div className="perf" />
-      <p className="fallback"><b>Rain:</b> {stop.fallback.rain.replace(/^If it rains: /, "")}</p>
+      <p className="fallback">
+        <b>Rain:</b> {stop.fallback.rain.replace(/^If it rains: /, "")}
+        {stop.fallback.rainVerify && <> <span className="tag verify">Verify</span></>}
+      </p>
       <p className="fallback"><b>Short on time:</b> {stop.fallback.short.replace(/^Short on time: /, "")}</p>
       <FactList facts={stop.facts} />
       <div className="foot">
@@ -75,7 +78,7 @@ export function PlanScreen() {
   const first = d.stops[0];
 
   return (
-    <main className="app">
+    <main className="app has-tabs">
       <section className="postcard" style={{ marginTop: 0 }}>
         <div className="photo">
           <PostcardImage photo={plan.photo} scene={sceneFor(plan)} place={plan.placeLabel} />

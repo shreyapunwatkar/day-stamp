@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useApp } from "../store";
-import { authConfigured, signInEmail, signInGoogle, signUpEmail } from "../lib/firebase";
+import { authConfigured, signInGoogle } from "../lib/firebase";
 import { Stamp } from "../components/Stamps";
 
 const GoogleLogo = () => (
@@ -14,10 +14,6 @@ const GoogleLogo = () => (
 
 export function SignIn() {
   const { onSignedIn, plan } = useApp();
-  const [mode, setMode] = useState<"in" | "up">("in");
-  const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
 
@@ -52,46 +48,12 @@ export function SignIn() {
       )}
 
       <button className="btn block" style={{ marginTop: 16 }} disabled={busy || !authConfigured} onClick={() => attempt(signInGoogle)}>
-        <GoogleLogo /> Continue with Google
+        <GoogleLogo /> {busy ? "One moment…" : "Continue with Google"}
       </button>
 
-      <div className="divider">or with email</div>
+      {error && <p className="notice err" role="alert">{error}</p>}
 
-      <div className="seg" role="group" aria-label="Account">
-        <button aria-pressed={mode === "in"} onClick={() => setMode("in")}>Sign in</button>
-        <button aria-pressed={mode === "up"} onClick={() => setMode("up")}>Create account</button>
-      </div>
-
-      <form
-        style={{ marginTop: 14 }}
-        onSubmit={(e) => {
-          e.preventDefault();
-          attempt(() => (mode === "up" ? signUpEmail(name.trim(), email.trim(), password) : signInEmail(email.trim(), password)));
-        }}
-      >
-        {mode === "up" && (
-          <label className="glass field">
-            <span className="eyebrow">Name</span>
-            <input type="text" value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" required placeholder="Your name" />
-          </label>
-        )}
-        <label className="glass field">
-          <span className="eyebrow">Email</span>
-          <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" required placeholder="you@example.com" />
-        </label>
-        <label className="glass field">
-          <span className="eyebrow">Password</span>
-          <input
-            type="password" value={password} onChange={(e) => setPassword(e.target.value)} required minLength={6}
-            autoComplete={mode === "up" ? "new-password" : "current-password"} placeholder={mode === "up" ? "At least 6 characters" : "Password"}
-          />
-        </label>
-        {error && <p className="notice err" role="alert">{error}</p>}
-        <button className="btn dark block" style={{ marginTop: 18, height: 62 }} type="submit" disabled={busy || !authConfigured}>
-          {busy ? "One moment…" : mode === "up" ? "Create account" : "Sign in"}
-        </button>
-      </form>
-      <p className="small muted" style={{ marginTop: 16 }}>We only use your email for your account. Plans are private to you.</p>
+      <p className="small muted" style={{ marginTop: 16 }}>Sign-in uses your Google account. Plans you save are private to you.</p>
     </main>
   );
 }

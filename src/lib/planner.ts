@@ -1,6 +1,6 @@
 // Rules-based day planner. Deterministic and pure: same input, same plan.
 import type { Candidate, Day, Fallback, LatLng, Leg, Mood, Plan, Stop, TripInput } from "./types";
-import { moodLabel } from "./types";
+import { moodLabel, PLAN_VERSION } from "./types";
 
 // ---------- geometry and estimates ----------
 
@@ -220,9 +220,23 @@ interface StopOpts {
   used?: Set<string>;
 }
 
+const TYPE_NOUN: Record<Candidate["type"], string> = { sight: "A sight", food: "A food stop", view: "A viewpoint", walk: "A walk" };
+
+/**
+ * The card's reason. Sample places carry no description, so the reason is built only
+ * from the plan: kind of stop, area, matched moods and the estimated distance.
+ */
+function reasonFor(c: Candidate, moods: string[], o: StopOpts): string {
+  if (c.why) return c.why;
+  const kind = c.meal === "lunch" ? "A lunch stop" : c.meal === "dinner" ? "A dinner stop" : c.meal === "snack" ? "A break" : TYPE_NOUN[c.type];
+  const fit = moods.length ? ` for your ${moods.join(" and ")} mood${moods.length > 1 ? "s" : ""}` : "";
+  const near = o.leg && o.prev ? `, ~${o.leg.km} km from ${o.prev.name} (estimate)` : "";
+  return `${kind} in ${c.area}${fit}${near}.`;
+}
+
 export function toStop(c: Candidate, o: StopOpts): Stop {
   const moods = matchedMoods(c, o.input.moods);
-  const why: string[] = [c.why];
+  const why: string[] = c.why ? [c.why] : [];
   if (moods.length) why.push(`It fits your ${moods.join(" and ")} mood${moods.length > 1 ? "s" : ""}.`);
   if (o.leg) {
     const from = o.fromHotel ? `your hotel area (${o.fromHotel})` : o.prev ? o.prev.name : "the last stop";
@@ -231,8 +245,8 @@ export function toStop(c: Candidate, o: StopOpts): Stop {
     );
   }
   if (c.meal === "lunch") why.push("It is placed at midday so lunch lands between 12 and 2.");
-  if (c.slot === "evening") why.push("It is placed late in the day for the evening light.");
-  if (c.slot === "morning") why.push("It is placed early, when it is cooler and quieter.");
+  if (c.slot === "evening") why.push("It is placed late in the day.");
+  if (c.slot === "morning") why.push("It is placed early in the day.");
   if (o.short) why.push(`It is the short version (${o.minutes} min) so the day fits your hours.`);
 
   return {
@@ -247,24 +261,34 @@ export function toStop(c: Candidate, o: StopOpts): Stop {
     lng: c.lng,
     start: o.start,
     minutes: o.minutes,
-    reason: c.why,
-    why,
+    reason: reasonFor(c, moods, o),
+    why: why.length ? why : ["It fits the time and route of this day."],
     fallback: makeFallback(c, o.pool, o.used),
     facts: c.facts,
     leg: o.leg,
   };
 }
 
-/** A rain fallback (nearest indoor alternative) and a short-time version. */
+/** Rain options and "Indoors instead" both stay within about 5 km by road (estimate). */
+export const MAX_RAIN_KM = 5;
+
+/**
+ * A rain option and a short-time version. "indoor" is an unchecked hint, so any rain
+ * option that relies on it is marked rainVerify and shown with a Verify tag.
+ */
 export function makeFallback(c: Candidate, pool: Candidate[], used?: Set<string>): Fallback {
   const short = `Short on time: ${c.shortTip.charAt(0).toLowerCase()}${c.shortTip.slice(1)} (${c.shortMinutes} min).`;
-  if (c.indoor) return { rain: "Rain is fine: this one is mostly indoors.", short };
+  if (c.indoor) return { rain: "If it rains: this may be a covered option.", rainVerify: true, short };
   const alt = nearestIndoor(c, pool, used, c.type === "food");
-  if (!alt) return { rain: "If it rains: take a covered break nearby and keep the next stop.", short };
-  const leg = estimateLeg(c, alt);
+  const leg = alt ? estimateLeg(c, alt) : undefined;
+  // Same reach as "Indoors instead": a rain option farther than ~5 km is no real option.
+  if (!alt || !leg || leg.km > MAX_RAIN_KM) {
+    return { rain: "If it rains: take a break somewhere covered, then keep the next stop.", rainVerify: false, short };
+  }
   return {
-    rain: `If it rains: ${alt.name}, ~${leg.km} km away (estimate), mostly indoors.`,
+    rain: `If it rains: ${alt.name}, ~${leg.km} km away (estimate), a possible indoor option.`,
     rainCandidateId: alt.id,
+    rainVerify: true,
     short,
   };
 }
@@ -311,12 +335,30 @@ export function newPlanId(): string {
   return `p_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
 }
 
+/**
+ * Recompute every rain option once the whole trip is known, so an option never
+ * points at a place that is already a stop on any day.
+ */
+export function withTripFallbacks(days: Day[], pool: Candidate[]): Day[] {
+  const used = new Set(days.flatMap((d) => d.stops.map((s) => s.candidateId)));
+  return days.map((d) => ({
+    ...d,
+    stops: d.stops.map((s) => {
+      const c = pool.find((p) => p.id === s.candidateId);
+      return c ? { ...s, fallback: makeFallback(c, pool, used) } : s;
+    }),
+  }));
+}
+
 export function buildPlan(
   input: TripInput,
   ctx: PlanContext & { placeLabel: string; origin: Plan["origin"]; notices?: string[]; photo?: Plan["photo"] },
 ): Plan {
-  const { days, notices } = planDays(input, ctx);
+  const planned = planDays(input, ctx);
+  const days = withTripFallbacks(planned.days, ctx.pool);
+  const notices = planned.notices;
   return {
+    version: PLAN_VERSION,
     id: newPlanId(),
     input,
     placeLabel: ctx.placeLabel,

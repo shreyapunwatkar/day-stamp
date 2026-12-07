@@ -1,9 +1,8 @@
-// Firebase Auth (Google + email/password) and Firestore for saved plans.
+// Firebase Auth (Google sign-in only in v1) and Firestore for saved plans.
 // Config comes from VITE_FIREBASE_* environment variables.
 import { initializeApp, type FirebaseApp } from "firebase/app";
 import {
-  getAuth, GoogleAuthProvider, signInWithPopup, createUserWithEmailAndPassword,
-  signInWithEmailAndPassword, updateProfile, signOut as fbSignOut, onAuthStateChanged, type User,
+  getAuth, GoogleAuthProvider, signInWithPopup, signOut as fbSignOut, onAuthStateChanged, type User,
 } from "firebase/auth";
 import { getFirestore, doc, setDoc, getDocs, collection, deleteDoc, query, orderBy, limit } from "firebase/firestore";
 import type { Plan } from "./types";
@@ -33,13 +32,7 @@ export function watchUser(cb: (u: AppUser | null) => void): () => void {
 const friendly = (e: unknown): Error => {
   const code = (e as { code?: string })?.code ?? "";
   const map: Record<string, string> = {
-    "auth/invalid-credential": "That email and password don't match.",
-    "auth/wrong-password": "That email and password don't match.",
-    "auth/user-not-found": "No account with that email. Create one instead.",
-    "auth/email-already-in-use": "That email already has an account. Sign in instead.",
-    "auth/weak-password": "Use at least 6 characters for the password.",
-    "auth/invalid-email": "That email doesn't look right.",
-    "auth/popup-closed-by-user": "Google sign-in was closed before it finished.",
+        "auth/popup-closed-by-user": "Google sign-in was closed before it finished.",
     "auth/network-request-failed": "No connection. Try again when you're online.",
     "auth/too-many-requests": "Too many tries. Wait a minute and try again.",
   };
@@ -48,16 +41,6 @@ const friendly = (e: unknown): Error => {
 
 export async function signInGoogle() {
   try { return toUser((await signInWithPopup(getAuth(fb()), new GoogleAuthProvider())).user); } catch (e) { throw friendly(e); }
-}
-export async function signUpEmail(name: string, email: string, password: string) {
-  try {
-    const { user } = await createUserWithEmailAndPassword(getAuth(fb()), email, password);
-    if (name) await updateProfile(user, { displayName: name });
-    return { ...toUser(user), name: name || toUser(user).name };
-  } catch (e) { throw friendly(e); }
-}
-export async function signInEmail(email: string, password: string) {
-  try { return toUser((await signInWithEmailAndPassword(getAuth(fb()), email, password)).user); } catch (e) { throw friendly(e); }
 }
 export const signOut = () => fbSignOut(getAuth(fb()));
 

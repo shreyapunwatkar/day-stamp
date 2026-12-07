@@ -1,6 +1,6 @@
 // Plan edits for the "Change the plan" sheet. Pure functions over Plan.
 import type { Candidate, Day, Plan, Stop } from "./types";
-import { dayStartMinutes, estimateLeg, fmtDuration, fmtTime, haversineKm, makeFallback, retime, toStop } from "./planner";
+import { MAX_RAIN_KM, dayStartMinutes, estimateLeg, fmtDuration, fmtTime, haversineKm, retime, toStop, withTripFallbacks } from "./planner";
 
 export type Intent =
   | "shorter-lunch"
@@ -29,6 +29,7 @@ export interface ChatOption {
   title: string;
   detail: string;
   disabled?: boolean;
+  verify?: boolean; // the option relies on an unchecked hint
 }
 
 const typeWord: Record<Stop["type"], string> = { sight: "sight", food: "food stop", view: "viewpoint", walk: "walk" };
@@ -50,11 +51,14 @@ function lastWalkIndex(day: Day) {
   return -1;
 }
 
+/** Swaps stay close: nothing farther than about 5 km by road (estimate). */
+const MAX_SWAP_KM = MAX_RAIN_KM;
+
 function bestReplacement(plan: Plan, t: EditTarget, filter: (c: Candidate) => boolean): Candidate | undefined {
   const stop = plan.days[t.day].stops[t.stop];
   const used = usedIds(plan);
   return plan.pool
-    .filter((c) => !used.has(c.id) && filter(c))
+    .filter((c) => !used.has(c.id) && filter(c) && haversineKm(stop, c) * 1.3 <= MAX_SWAP_KM)
     .sort((a, b) => haversineKm(stop, a) - haversineKm(stop, b) || a.id.localeCompare(b.id))[0];
 }
 
@@ -105,11 +109,12 @@ export function chatOptions(plan: Plan, t: EditTarget): ChatOption[] {
       intent: "indoors",
       title: "Indoors instead",
       detail: stop.indoor
-        ? `Stop ${t.stop + 1} is already mostly indoors`
+        ? `Stop ${t.stop + 1} is already a possible indoor option`
         : indoorAlt
-          ? `Stop ${t.stop + 1} becomes an indoor option: ${indoorAlt.name}`
-          : "No indoor option nearby in this plan",
+          ? `Stop ${t.stop + 1} becomes ${indoorAlt.name}, a possible indoor option`
+          : "No possible indoor option nearby in this plan",
       disabled: stop.indoor || !indoorAlt,
+      verify: stop.indoor || !!indoorAlt,
     },
     {
       intent: "less-walking",
@@ -129,7 +134,13 @@ export function chatOptions(plan: Plan, t: EditTarget): ChatOption[] {
   ];
 }
 
+/** Applies an edit, then refreshes rain options against the edited trip. */
 export function applyIntent(plan: Plan, intent: Intent, t: EditTarget): EditResult {
+  const r = applyIntentRaw(plan, intent, t);
+  return r.plan ? { ...r, plan: refreshFallbacks(r.plan) } : r;
+}
+
+function applyIntentRaw(plan: Plan, intent: Intent, t: EditTarget): EditResult {
   const day = plan.days[t.day];
   const stop = day?.stops[t.stop];
   if (!day || !stop) return { message: "Pick a stop first." };
@@ -148,12 +159,12 @@ export function applyIntent(plan: Plan, intent: Intent, t: EditTarget): EditResu
       return { plan: withDay(plan, t.day, stops), message: `Lunch at ${l.name} is now ${minutes} min (was ${l.minutes}). Later stops move earlier.` };
     }
     case "indoors": {
-      if (stop.indoor) return { message: `${stop.name} is already mostly indoors.` };
+      if (stop.indoor) return { message: `${stop.name} is already a possible indoor option. Verify that it's covered before you go.` };
       const alt = bestReplacement(plan, t, (c) => c.indoor && (c.type === "food") === (stop.type === "food"));
-      if (!alt) return { message: "I couldn't find an indoor option nearby in this plan." };
+      if (!alt) return { message: "I couldn't find a possible indoor option nearby in this plan." };
       return {
         plan: replaceStop(plan, t, alt),
-        message: `Stop ${t.stop + 1} is now ${alt.name}, mostly indoors, ~${estimateLeg(stop, alt).km} km from ${stop.name} (estimate).`,
+        message: `Stop ${t.stop + 1} is now ${alt.name}, ~${estimateLeg(stop, alt).km} km from ${stop.name} (estimate). It's a possible indoor option: verify that it's covered before you go.`,
       };
     }
     case "less-walking": {
@@ -235,15 +246,5 @@ export function parseIntent(text: string): { intent: Intent; stop?: number } | u
 }
 
 export function refreshFallbacks(plan: Plan): Plan {
-  const used = usedIds(plan);
-  return {
-    ...plan,
-    days: plan.days.map((d) => ({
-      ...d,
-      stops: d.stops.map((s) => {
-        const c = plan.pool.find((p) => p.id === s.candidateId);
-        return c ? { ...s, fallback: makeFallback(c, plan.pool, used) } : s;
-      }),
-    })),
-  };
+  return { ...plan, days: withTripFallbacks(plan.days, plan.pool) };
 }

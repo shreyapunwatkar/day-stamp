@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import type { Mood, Plan, SavedNearby, TripInput } from "./lib/types";
+import { PLAN_VERSION, type Mood, type Plan, type SavedNearby, type TripInput } from "./lib/types";
 import { applyTheme, loadTheme, nextTheme, type Theme } from "./lib/themes";
 import { generatePlan } from "./lib/generate";
 import { applyIntent, type Intent } from "./lib/edits";
@@ -35,7 +35,11 @@ interface GenState { step: number; error?: string; target: string }
 function useAppState() {
   const [theme, setThemeState] = useState<Theme>(loadTheme);
   const [input, setInputState] = useState<TripInput>(() => ({ ...DEFAULT_INPUT, ...load("dp.input", {}) }));
-  const [plan, setPlanState] = useState<Plan | undefined>(() => load<Plan | undefined>("dp.plan", undefined));
+  // Plans stored by older builds use old wording, so they are dropped and rebuilt from Setup.
+  const [plan, setPlanState] = useState<Plan | undefined>(() => {
+    const p = load<Plan | undefined>("dp.plan", undefined);
+    return p?.version === PLAN_VERSION ? p : undefined;
+  });
   const [screen, setScreenState] = useState<Screen>(screenFromHash);
   const [day, setDay] = useState(0);
   const [stopIdx, setStopIdx] = useState(0);

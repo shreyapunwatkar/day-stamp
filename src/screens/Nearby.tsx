@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState } from "react";
 import { useApp } from "../store";
 import { getNearby, mapsAvailable } from "../lib/api";
 import { haversineKm, walkMinutes } from "../lib/planner";
-import { findSampleCity } from "../data/sample";
 import type { LatLng, Plan } from "../lib/types";
 import { Tabs } from "../components/Tabs";
 
@@ -13,23 +12,23 @@ interface Item {
   km: number;
   min: number;
   rating?: { value: string; source: string; checkedOn: string };
+  verify?: boolean; // from stored sample data: nothing about it is checked
 }
 
 const roadKm = (a: LatLng, b: LatLng) => Math.round(haversineKm(a, b) * 1.3 * 10) / 10;
 
-function fromPlanData(plan: Plan, at: LatLng): Item[] {
+const NEAR_KM = 5;
+
+/** Places from the plan's own data. If none is within ~5 km, the three closest, flagged as farther. */
+function fromPlanData(plan: Plan, at: LatLng): { items: Item[]; farther: boolean } {
   const inPlan = new Set(plan.days.flatMap((d) => d.stops.map((s) => s.candidateId)));
-  const pool = plan.pool
+  const all = plan.pool
     .filter((c) => !inPlan.has(c.id))
-    .map((c) => ({ id: c.id, name: c.name, kind: c.type, km: roadKm(at, c) }));
-  const extras = (findSampleCity(plan.placeLabel)?.extras ?? []).map((e) => ({
-    id: `x-${e.name}`, name: e.name, kind: "nearby", km: roadKm(at, { lat: e.at[0], lng: e.at[1] }),
-  }));
-  return [...pool, ...extras]
-    .filter((x) => x.km <= 5)
-    .sort((a, b) => a.km - b.km)
-    .slice(0, 8)
-    .map((x) => ({ ...x, min: walkMinutes(x.km) }));
+    .map((c) => ({ id: c.id, name: c.name, kind: c.type, km: roadKm(at, c), verify: c.origin === "sample" }))
+    .sort((a, b) => a.km - b.km);
+  const near = all.filter((x) => x.km <= NEAR_KM);
+  const pick = near.length ? near.slice(0, 8) : all.slice(0, 3);
+  return { items: pick.map((x) => ({ ...x, min: walkMinutes(x.km) })), farther: !near.length && pick.length > 0 };
 }
 
 export function Nearby() {
@@ -67,7 +66,10 @@ export function Nearby() {
       } else if (!off) {
         setNotice("Google Maps isn't connected yet. Showing places from your plan's stored data.");
       }
-      if (!off) setItems(fromPlanData(plan, anchor));
+      if (off) return;
+      const { items: list, farther } = fromPlanData(plan, anchor);
+      if (farther) setNotice((n) => `${n ? n + " " : ""}Nothing else is within about ${NEAR_KM} km of this stop, so these are the closest.`);
+      setItems(list);
     })();
     return () => { off = true; };
   }, [plan?.id, anchor?.id]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -77,7 +79,7 @@ export function Nearby() {
   const saved = new Set(plan.savedNearby.map((s) => s.id));
 
   return (
-    <main className="app">
+    <main className="app has-tabs">
       <p className="eyebrow" style={{ margin: "40px 0 6px" }}>Near your stop{anchor ? `: ${anchor.name}` : ""}</p>
       <h1 className="display inline" style={{ fontSize: 36, marginBottom: 18 }}>Nearby <em>finds</em></h1>
 
@@ -85,7 +87,7 @@ export function Nearby() {
       {items === null ? (
         <p className="small muted" style={{ marginTop: 20 }}>Looking around…</p>
       ) : items.length === 0 ? (
-        <p className="notice">Nothing found within about 5 km of this stop.</p>
+        <p className="notice">Nothing found near this stop.</p>
       ) : (
         <div style={{ marginTop: 16 }}>
           {items.map((it) => {
@@ -96,6 +98,11 @@ export function Nearby() {
                   <div className="info">
                     <h3>{it.name}</h3>
                     <p>{it.km} km · {it.min} min walk (estimate)</p>
+                    {it.verify && (
+                      <div className="tags" style={{ marginTop: 6 }}>
+                        <span className="tag verify">Verify</span>
+                      </div>
+                    )}
                     {it.rating && (
                       <div className="tags" style={{ marginTop: 6 }}>
                         <span className="tag checked">✓ {it.rating.value} · {it.rating.source} · {it.rating.checkedOn}</span>

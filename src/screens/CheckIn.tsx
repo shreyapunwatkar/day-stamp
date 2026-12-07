@@ -51,7 +51,7 @@ export function CheckIn() {
   const next = hereIdx >= 0 ? d.stops[hereIdx + 1] : undefined;
 
   return (
-    <main className="app">
+    <main className="app has-tabs">
       <div style={{ marginTop: 26 }}>
         <button className="pill small" onClick={() => go("plan")}>← Route</button>
       </div>

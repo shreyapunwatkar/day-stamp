@@ -95,10 +95,18 @@ describe("plan edits", () => {
     if (after) expect(after.start).toBe(p.days[0].stops[li + 1].start - (was - now));
   });
   it("indoors instead swaps an outdoor stop for an indoor one", () => {
-    const p = make("Goa", { moods: ["beach"] });
-    const i = p.days[0].stops.findIndex((s) => !s.indoor);
-    const r = applyIntent(p, "indoors", { day: 0, stop: i });
-    expect(r.plan!.days[0].stops[i].indoor).toBe(true);
+    let tried = 0;
+    for (const city of ["Goa", "Jaipur"]) {
+      const p = make(city, { moods: ["sights", "culture"], days: 2, hours: 8 });
+      p.days[0].stops.forEach((s, i) => {
+        const opt = chatOptions(p, { day: 0, stop: i }).find((o) => o.intent === "indoors")!;
+        if (s.indoor || opt.disabled) return;
+        const r = applyIntent(p, "indoors", { day: 0, stop: i });
+        expect(r.plan!.days[0].stops[i].indoor).toBe(true);
+        tried++;
+      });
+    }
+    expect(tried).toBeGreaterThan(0);
   });
   it("why here explains without changing the plan", () => {
     const p = make("Goa");
@@ -122,5 +130,79 @@ describe("plan edits", () => {
     expect(parseIntent("skip stop 3")).toEqual({ intent: "skip", stop: 2 });
     expect(parseIntent("why here?")?.intent).toBe("why");
     expect(parseIntent("blah")).toBeUndefined();
+  });
+});
+
+describe("sample text makes no factual claims", () => {
+  const CLAIMS = /mostly indoors|is indoors|famous|unesco|best|popular|classic|century|busiest|known for|quiet|cooler|crowd|heat|favourite|iconic|lit up|views? over|evening light|golden hour|long-running|restored|ruined|royal|geometric|monkeys|calmer|lively/i;
+  const plans = ["Goa", "Jaipur"].flatMap((city) =>
+    ([["slow-food"], ["sights", "culture"], ["beach", "nightlife"], ["shopping"]] as Mood[][]).map((moods) => make(city, { moods, days: 3, hours: 8 })),
+  );
+  // Place names are not claims ("Ritz Classic"), so they are removed before checking.
+  const names = SAMPLE_CITIES.flatMap((x) => x.pool.map((c) => c.name)).sort((a, b) => b.length - a.length);
+  const strip = (t: string) => names.reduce((acc, n) => acc.split(n).join("<place>"), t);
+  it("reasons, why-here and fallbacks contain no claims", () => {
+    for (const p of plans) for (const s of allStops(p)) {
+      for (const text of [s.reason, ...s.why, s.fallback.rain, s.fallback.short]) expect(strip(text)).not.toMatch(CLAIMS);
+    }
+  });
+  it("rain options that rely on the indoor hint are marked Verify", () => {
+    for (const p of plans) for (const s of allStops(p)) {
+      if (s.indoor || s.fallback.rainCandidateId) expect(s.fallback.rainVerify).toBe(true);
+    }
+  });
+  it("sheet options and replies contain no claims, and indoor options are marked Verify", () => {
+    for (const p of plans) {
+      p.days[0].stops.forEach((_, i) => {
+        const opts = chatOptions(p, { day: 0, stop: i });
+        for (const o of opts) expect(strip(`${o.title} ${o.detail}`)).not.toMatch(CLAIMS);
+        const indoor = opts.find((o) => o.intent === "indoors")!;
+        if (!indoor.disabled || p.days[0].stops[i].indoor) expect(indoor.verify).toBe(true);
+        for (const intent of ["why", "indoors", "swap", "shorter-lunch", "less-walking"] as const) {
+          expect(strip(applyIntent(p, intent, { day: 0, stop: i }).message)).not.toMatch(CLAIMS);
+        }
+      });
+    }
+  });
+  it("sample places carry no description", () => {
+    for (const c of SAMPLE_CITIES.flatMap((x) => x.pool)) expect(c.why).toBe("");
+  });
+});
+
+describe("fallbacks and swaps stay consistent", () => {
+  const used = (p: Plan) => new Set(allStops(p).map((s) => s.candidateId));
+  it("no rain option points at a place already in the trip", () => {
+    for (const city of ["Goa", "Jaipur"]) for (const days of [1, 3, 5]) {
+      const p = make(city, { days, hours: 8, moods: ["sights", "culture", "slow-food"] });
+      const u = used(p);
+      for (const s of allStops(p)) if (s.fallback.rainCandidateId) expect(u.has(s.fallback.rainCandidateId)).toBe(false);
+    }
+  });
+  it("still true after an edit", () => {
+    const p = make("Jaipur", { days: 2, hours: 8, moods: ["sights", "culture"] });
+    const r = applyIntent(p, "swap", { day: 0, stop: 1 });
+    if (r.plan) {
+      const u = used(r.plan);
+      for (const s of allStops(r.plan)) if (s.fallback.rainCandidateId) expect(u.has(s.fallback.rainCandidateId)).toBe(false);
+    }
+  });
+  it("rain options stay within ~5 km", () => {
+    for (const city of ["Goa", "Jaipur"]) for (const days of [1, 3]) {
+      const p = make(city, { days, hours: 8, moods: ["sights", "culture", "slow-food"] });
+      for (const s of allStops(p)) {
+        const m = s.fallback.rain.match(/~([\d.]+) km away/);
+        if (m) expect(Number(m[1])).toBeLessThanOrEqual(5);
+      }
+    }
+  });
+  it("indoors instead never jumps more than ~5 km", () => {
+    for (const city of ["Goa", "Jaipur"]) {
+      const p = make(city, { days: 2, hours: 8 });
+      p.days[0].stops.forEach((s, i) => {
+        const r = applyIntent(p, "indoors", { day: 0, stop: i });
+        const m = r.message.match(/~([\d.]+) km from/);
+        if (r.plan && m) expect(Number(m[1])).toBeLessThanOrEqual(5);
+      });
+    }
   });
 });
