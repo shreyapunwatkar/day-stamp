@@ -55,13 +55,20 @@ function useAppState() {
   // Screens that need a plan fall back to setup.
   const go = useCallback((s: Screen) => {
     setScreenState(s);
-    if (location.hash !== `#/${s}`) history.pushState(null, "", `#/${s}`);
+    // Plain #name routes work on static hosts and inside sandboxed viewers.
+    if (location.hash !== `#${s}`) {
+      try { history.pushState(null, "", `#${s}`); } catch { try { location.hash = s; } catch {} }
+    }
     window.scrollTo({ top: 0 });
   }, []);
   useEffect(() => {
     const onPop = () => setScreenState(screenFromHash());
     window.addEventListener("popstate", onPop);
-    return () => window.removeEventListener("popstate", onPop);
+    window.addEventListener("hashchange", onPop);
+    return () => {
+      window.removeEventListener("popstate", onPop);
+      window.removeEventListener("hashchange", onPop);
+    };
   }, []);
   useEffect(() => {
     if (!plan && (screen === "plan" || screen === "checkin" || screen === "nearby")) go("setup");

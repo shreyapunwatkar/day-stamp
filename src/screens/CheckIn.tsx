@@ -38,7 +38,7 @@ function TodayMap({ stops, here }: { stops: Stop[]; here: number }) {
           </g>
         ))}
       </svg>
-      <span className="note">Sketch, not to scale · live map unavailable</span>
+      <span className="note">Sketch, not to scale · Google Maps not connected</span>
     </div>
   );
 }

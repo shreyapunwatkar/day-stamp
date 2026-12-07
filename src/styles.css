@@ -454,6 +454,9 @@ details.facts-wrap summary { cursor: pointer; font-size: 12px; font-weight: 600;
 
 .saved-list .list-row .name small { display: block; font-weight: 500; color: var(--ink-3); font-size: 12px; margin-top: 2px; }
 
+/* On short screens (e.g. inside an app with a top bar) the stamp would cover the mood chips. */
+@media (max-height: 830px) { .cta-stamp { display: none; } }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }

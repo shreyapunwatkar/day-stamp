@@ -31,7 +31,7 @@ async function call<T>(url: string, init?: RequestInit, cacheKey?: string): Prom
 
 let health: Promise<boolean> | undefined;
 export const mapsAvailable = () =>
-  (health ??= call<{ maps: boolean }>("/api/health").then((h) => h.maps).catch(() => false));
+  (health ??= call<{ maps: boolean }>("/api/health").then((h) => h?.maps === true).catch(() => false));
 
 export interface CandidatesResponse {
   label: string;

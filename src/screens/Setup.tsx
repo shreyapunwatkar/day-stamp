@@ -39,7 +39,7 @@ export function Setup() {
       },
       () => {
         setLocating(false);
-        setToast("Location wasn't shared. Type your city instead.");
+        setToast("Location isn't available here. Type your city instead.");
       },
       { maximumAge: 600000, timeout: 10000 },
     );
@@ -167,7 +167,7 @@ export function Setup() {
           ) : null}
         </section>
 
-        <Stamp kind="star" size="s2" style={{ position: "fixed", bottom: 78, left: "max(6px, calc(50% - 192px))", zIndex: 21, width: 54, height: 60 }} />
+        <Stamp kind="star" size="s2" className="cta-stamp" style={{ position: "fixed", bottom: 78, left: "max(6px, calc(50% - 192px))", zIndex: 21, width: 54, height: 60 }} />
         <div className="cta-wrap">
           <button className="cta" type="submit">
             <span>{place ? `Plan ${place.split(",")[0]}` : "Plan your trip"}</span>

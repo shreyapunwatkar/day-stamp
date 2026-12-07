@@ -47,7 +47,7 @@ export function SignIn() {
 
       {!authConfigured && (
         <p className="notice err" role="alert">
-          Accounts aren't set up on this copy of Day Plan yet, so sign-in and saving are unavailable. (Add the VITE_FIREBASE_* settings.)
+          Accounts aren't connected yet, so sign-in and saving are unavailable. Your current plan stays on this device.
         </p>
       )}
 

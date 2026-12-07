@@ -30,10 +30,10 @@ export async function generatePlan(input: TripInput, onStep: (i: number) => void
     }
   } else if (!sample) {
     throw new DataUnavailable(
-      `Live place data is unavailable right now, and we only have stored samples for Goa and Jaipur. Try one of those, or try ${place} again later.`,
+      `Google Maps isn't connected yet, so we can only plan Goa and Jaipur from stored samples. Try one of those for now.`,
     );
   } else {
-    notices.push(`Live Google data is off, so this plan uses the stored sample for ${sample.label}. Check every fact marked Verify.`);
+    notices.push(`Google Maps isn't connected yet, so this plan uses the stored sample for ${sample.label}. Check every fact marked Verify.`);
   }
 
   if (!plan && sample) {

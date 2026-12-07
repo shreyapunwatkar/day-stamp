@@ -18,7 +18,7 @@ const cfg = {
 export const authConfigured = Boolean(cfg.apiKey && cfg.authDomain && cfg.projectId);
 let app: FirebaseApp | undefined;
 const fb = () => {
-  if (!authConfigured) throw new Error("Accounts aren't set up yet: add the VITE_FIREBASE_* settings.");
+  if (!authConfigured) throw new Error("Accounts aren't connected yet.");
   return (app ??= initializeApp(cfg));
 };
 

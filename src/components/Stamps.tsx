@@ -31,10 +31,10 @@ const ART: Record<Kind, { bg: string; el: ReactElement }> = {
   },
 };
 
-export function Stamp({ kind, size = "s2", style }: { kind: Kind; size?: "s1" | "s2" | "s3" | "s4"; style?: CSSProperties }) {
+export function Stamp({ kind, size = "s2", style, className = "" }: { kind: Kind; size?: "s1" | "s2" | "s3" | "s4"; style?: CSSProperties; className?: string }) {
   const a = ART[kind];
   return (
-    <div className={`stamp ${size}`} style={style} aria-hidden>
+    <div className={`stamp ${size} ${className}`} style={style} aria-hidden>
       <div className="art" style={{ background: a.bg }}>{a.el}</div>
     </div>
   );
