@@ -16,7 +16,32 @@ const root = path.dirname(fileURLToPath(import.meta.url));
 const CACHE_DIR = path.join(root, "..", ".cache");
 
 const app = express();
+app.disable("x-powered-by");
+// Behind a proxy (Firebase Hosting, Cloud Run), trust that many hops for the client IP used by the rate limit.
+app.set("trust proxy", Number(process.env.TRUST_PROXY_HOPS ?? 1));
 app.use(express.json({ limit: "64kb" }));
+app.use((_req, res, next) => {
+  res.set({ "X-Content-Type-Options": "nosniff", "Referrer-Policy": "strict-origin-when-cross-origin" });
+  next();
+});
+
+// ---------- rate limit (protects the Maps bill) ----------
+// A small fixed window per client IP: RATE_LIMIT_PER_MIN requests a minute to /api (default 60).
+const RATE = Number(process.env.RATE_LIMIT_PER_MIN || 60);
+const hits = new Map();
+app.use("/api", (req, res, next) => {
+  if (req.path === "/health") return next();
+  const now = Date.now();
+  const ip = req.ip || "unknown";
+  const h = hits.get(ip);
+  if (!h || now - h.at > 60_000) hits.set(ip, { at: now, n: 1 });
+  else if (++h.n > RATE) {
+    res.set("Retry-After", "60");
+    return res.status(429).json({ error: "rate_limited", message: "Too many requests. Wait a minute and try again." });
+  }
+  if (hits.size > 10_000) for (const [k, v] of hits) if (now - v.at > 60_000) hits.delete(k);
+  next();
+});
 
 // ---------- cache (memory + disk) ----------
 const mem = new Map();

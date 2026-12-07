@@ -26,7 +26,9 @@ function TodayMap({ stops, here }: { stops: Stop[]; here: number }) {
   const W = 340, H = 180, pad = 28;
   const sx = (lng: number) => pad + ((lng - minLng) / (maxLng - minLng || 1)) * (W - pad * 2);
   const sy = (lat: number) => H - pad - ((lat - minLat) / (maxLat - minLat || 1)) * (H - pad * 2);
-  const pts = stops.map((s) => [sx(s.lng), sy(s.lat)] as const);
+  // A general plan has no real locations: show the stops in order along a line instead.
+  const flat = maxLat === minLat && maxLng === minLng;
+  const pts = stops.map((s, i) => (flat ? [pad + (i / Math.max(1, stops.length - 1)) * (W - pad * 2), H / 2] as const : [sx(s.lng), sy(s.lat)] as const));
   return (
     <div className="map">
       <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Sketch of today's ${stops.length} stops, not to scale`}>

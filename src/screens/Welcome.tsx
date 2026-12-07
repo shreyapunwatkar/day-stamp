@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { useApp } from "../store";
 import { authConfigured, signInGoogle } from "../lib/firebase";
-import { Stamp } from "../components/Stamps";
 
 const GoogleLogo = () => (
   <svg className="g-logo" viewBox="0 0 48 48" aria-hidden>
@@ -14,7 +13,7 @@ const GoogleLogo = () => (
 
 /** First screen: Google sign-in on top, then a name-only guest option. */
 export function Welcome() {
-  const { onSignedIn, continueAsGuest, user, account, go } = useApp();
+  const { onSignedIn, continueAsGuest, user, account, go, needConnection } = useApp();
   // A returning guest finds their name already filled in.
   const [guestName, setGuestName] = useState(account?.kind === "guest" ? account.name : "");
   const [guestError, setGuestError] = useState<string>();
@@ -23,11 +22,13 @@ export function Welcome() {
 
   const google = async () => {
     if (user) return go("home"); // already signed in on this device
+    if (navigator.onLine === false) return needConnection(() => void google());
     setBusy(true);
     setError(undefined);
     try {
       onSignedIn(await signInGoogle());
     } catch (e) {
+      if (!navigator.onLine || /no connection/i.test((e as Error).message)) return needConnection(() => void google());
       setError((e as Error).message);
     } finally {
       setBusy(false);
@@ -36,9 +37,11 @@ export function Welcome() {
 
   return (
     <main className="app no-tabs welcome">
-      {/* The one decorative element, top right, clear of the heading and every control. */}
-      <Stamp kind="hills" size="s2" className="deco" style={{ top: 18, right: 14 }} />
-      <p className="eyebrow" style={{ marginTop: 34 }}>Day plan</p>
+      {/* The app's own icon, the same one on the home screen and in the browser tab. */}
+      <p className="brand" style={{ marginTop: 34 }}>
+        <img src="icon.svg" alt="" width={44} height={44} />
+        <span className="eyebrow">Day plan</span>
+      </p>
 
       <h1 className="display" style={{ margin: "34px 0 10px" }}>
         Plan a day <em>that fits</em>
@@ -91,6 +94,10 @@ export function Welcome() {
         </p>
       </form>
       <p className="small muted" style={{ marginTop: 6 }}>With Google, your trips are private to you and open on any device.</p>
+      <nav className="legal-links" aria-label="Legal">
+        <button type="button" className="linkish" onClick={() => go("privacy")}>Privacy policy</button>
+        <button type="button" className="linkish" onClick={() => go("terms")}>Terms of use</button>
+      </nav>
     </main>
   );
 }

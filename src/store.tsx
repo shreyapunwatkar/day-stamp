@@ -20,8 +20,12 @@ const deviceStore: KeyValueStore = {
 /** Who is using the app: a Google account, a guest (name on this device only), or nobody yet. */
 export type Account = { kind: "google"; name: string } | { kind: "guest"; name: string } | null;
 
-export type Screen = "welcome" | "home" | "profile" | "setup" | "generating" | "plan" | "checkin" | "nearby";
-const SCREENS: Screen[] = ["welcome", "home", "profile", "setup", "generating", "plan", "checkin", "nearby"];
+export type Screen =
+  | "welcome" | "home" | "profile" | "setup" | "generating" | "plan" | "checkin" | "nearby"
+  | "privacy" | "terms" | "offline";
+const SCREENS: Screen[] = ["welcome", "home", "profile", "setup", "generating", "plan", "checkin", "nearby", "privacy", "terms", "offline"];
+/** Screens anyone may open, signed in or not. Every other screen needs an account or a guest name. */
+const OPEN_SCREENS: Screen[] = ["welcome", "privacy", "terms", "offline"];
 
 const DEFAULT_INPUT: TripInput = { place: "", days: 2, hours: 6, hotel: "", moods: ["slow-food"] };
 
@@ -135,14 +139,18 @@ function useAppState() {
     if (!opened.current) {
       // Decide the opening screen once, as soon as we know who is here.
       opened.current = true;
-      const first: Screen = hasAccount ? "home" : "welcome";
+      // The legal pages can be linked to directly (for example from the Google sign-in consent screen).
+      const asked = screenFromHash();
+      const first: Screen = asked === "privacy" || asked === "terms" ? asked : hasAccount ? "home" : "welcome";
       setScreenState(first);
       try { history.replaceState(null, "", `#${first}`); } catch {}
       return;
     }
-    if (!hasAccount && screen !== "welcome") {
-      setScreenState("welcome");
-      try { history.replaceState(null, "", "#welcome"); } catch {}
+    // Welcome is only for a first visit or after sign-out: anyone already in goes Home.
+    const want: Screen | undefined = !hasAccount && !OPEN_SCREENS.includes(screen) ? "welcome" : hasAccount && screen === "welcome" ? "home" : undefined;
+    if (want) {
+      setScreenState(want);
+      try { history.replaceState(null, "", `#${want}`); } catch {}
     }
   }, [authReady, hasAccount, screen]);
   useEffect(() => {
@@ -249,6 +257,37 @@ function useAppState() {
     }
   }, [plan, owner, user]);
 
+  // Connection: most of the app works offline (stored trips, Goa, Jaipur and general plans).
+  // Google sign-in, syncing and live map data need a connection; those open the "No connection" screen.
+  const [online, setOnline] = useState(() => (typeof navigator === "undefined" ? true : navigator.onLine !== false));
+  useEffect(() => {
+    const up = () => { setOnline(true); setToast("You're back online."); };
+    const down = () => { setOnline(false); setToast("You're offline. Your trips still open; sign-in and live map data need a connection."); };
+    window.addEventListener("online", up);
+    window.addEventListener("offline", down);
+    return () => { window.removeEventListener("online", up); window.removeEventListener("offline", down); };
+  }, []);
+  const retryRef = useRef<{ run: () => void; back: Screen } | undefined>(undefined);
+  /** Open the "No connection" screen. Try again runs the action again; Back returns to where it started. */
+  const needConnection = useCallback((run: () => void) => {
+    retryRef.current = { run, back: screen === "offline" ? "home" : screen };
+    go("offline");
+  }, [go, screen]);
+  const retryConnection = useCallback((): boolean => {
+    if (typeof navigator !== "undefined" && navigator.onLine === false) return false;
+    setOnline(true);
+    const r = retryRef.current;
+    retryRef.current = undefined;
+    go(r?.back ?? (user || guest ? "home" : "welcome"));
+    r?.run();
+    return true;
+  }, [go, user, guest]);
+  const leaveOffline = useCallback(() => {
+    const r = retryRef.current;
+    retryRef.current = undefined;
+    go(r?.back ?? (user || guest ? "home" : "welcome"));
+  }, [go, user, guest]);
+
   /** Name only, kept on this device. Returns an error message when the name can't be used. */
   const continueAsGuest = useCallback((name: string): string | undefined => {
     let g: Guest;
@@ -352,7 +391,7 @@ function useAppState() {
     theme, setTheme, input, setInput, plan, updatePlan, screen, go, day, setDay, stopIdx, setStopIdx,
     sheet, setSheet, gen, startPlan, changeMoods, changePlaceKind, edit, toggleStamp, checkIn, toggleNearby,
     user, account, savedPlans, continueLastTrip, newTrip, deleteTrip, deviceTrips, onSignedIn, continueAsGuest, openSaved, signOut, toast, setToast,
-    authReady, retry: () => run(input),
+    authReady, retry: () => run(input), online, needConnection, retryConnection, leaveOffline,
   };
 }
 

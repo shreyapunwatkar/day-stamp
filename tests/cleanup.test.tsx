@@ -13,6 +13,7 @@ const goaPlan = () => {
   return buildPlan({ place: "Goa", days: 2, hours: 6, moods: ["sights", "slow-food"] }, { pool: c.pool, center: { lat: c.center[0], lng: c.center[1] }, placeLabel: "Goa", origin: "sample" });
 };
 const primaries = () => [...document.querySelectorAll("main .btn.dark, main .cta")].filter((b) => !b.closest(".sheet"));
+const current = () => screen.getByRole("navigation", { name: "Main" }).querySelector('[aria-current="page"]')!.textContent;
 const bar = () => within(screen.getByRole("navigation", { name: "Main" })).getAllByRole("button").map((b) => b.textContent);
 
 beforeEach(() => {
@@ -29,7 +30,6 @@ describe("bottom bar", () => {
   it("is the same Home, Plan, Profile bar on Home, Plan and Profile, with the current one marked", async () => {
     localStorage.setItem(LAST_TRIPS_KEY, JSON.stringify({ [guestOwner("Shreya")]: goaPlan() }));
     render(<App />);
-    const current = () => screen.getByRole("navigation", { name: "Main" }).querySelector('[aria-current="page"]')!.textContent;
     expect(bar()).toEqual(["Home", "Plan", "Profile"]);
     expect(current()).toBe("Home");
     await userEvent.click(screen.getByRole("button", { name: "Plan" }));
@@ -41,11 +41,12 @@ describe("bottom bar", () => {
     expect(current()).toBe("Profile");
   });
 
-  it("Plan opens Setup when there is no current trip; Setup and Welcome have no bar", async () => {
+  it("Plan opens Setup when there is no current trip; Setup has the bar too, with Plan current", async () => {
     render(<App />);
     await userEvent.click(screen.getByRole("button", { name: "Plan" }));
     expect(await screen.findByLabelText(/type a place/i)).toBeTruthy();
-    expect(screen.queryByRole("navigation", { name: "Main" })).toBeNull();
+    expect(bar()).toEqual(["Home", "Plan", "Profile"]);
+    expect(current()).toBe("Plan");
   });
 });
 
@@ -55,7 +56,6 @@ describe("theme", () => {
     expect(screen.queryByRole("button", { name: /theme/i })).toBeNull(); // not on Home
     await userEvent.click(screen.getByRole("button", { name: "Plan a new trip" }));
     expect(screen.queryByRole("button", { name: /theme/i })).toBeNull(); // not on Setup
-    await userEvent.click(screen.getByRole("button", { name: "← Home" }));
     await userEvent.click(screen.getByRole("button", { name: "Profile" }));
     const select = screen.getByRole("combobox", { name: /theme/i }) as HTMLSelectElement;
     expect([...select.options].map((o) => o.textContent)).toEqual(["Lavender", "Sand", "Mint", "Peach", "Sky", "Rose", "Dark", "Midnight"]);

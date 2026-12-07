@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <title>Day Plan</title>
+  <rect width="512" height="512" fill="#1b1d3a"/>
+  <g transform="translate(256 256) scale(0.8) translate(-256 -256) rotate(-6 256 256)">
+    <rect x="96" y="96" width="320" height="320" fill="#f7f1e3"/>
+    <g fill="#1b1d3a"><circle cx="96" cy="96" r="13"/><circle cx="96" cy="136" r="13"/><circle cx="96" cy="176" r="13"/><circle cx="96" cy="216" r="13"/><circle cx="96" cy="256" r="13"/><circle cx="96" cy="296" r="13"/><circle cx="96" cy="336" r="13"/><circle cx="96" cy="376" r="13"/><circle cx="96" cy="416" r="13"/><circle cx="136" cy="96" r="13"/><circle cx="136" cy="416" r="13"/><circle cx="176" cy="96" r="13"/><circle cx="176" cy="416" r="13"/><circle cx="216" cy="96" r="13"/><circle cx="216" cy="416" r="13"/><circle cx="256" cy="96" r="13"/><circle cx="256" cy="416" r="13"/><circle cx="296" cy="96" r="13"/><circle cx="296" cy="416" r="13"/><circle cx="336" cy="96" r="13"/><circle cx="336" cy="416" r="13"/><circle cx="376" cy="96" r="13"/><circle cx="376" cy="416" r="13"/><circle cx="416" cy="96" r="13"/><circle cx="416" cy="136" r="13"/><circle cx="416" cy="176" r="13"/><circle cx="416" cy="216" r="13"/><circle cx="416" cy="256" r="13"/><circle cx="416" cy="296" r="13"/><circle cx="416" cy="336" r="13"/><circle cx="416" cy="376" r="13"/><circle cx="416" cy="416" r="13"/></g>
+    <rect x="132" y="132" width="248" height="248" rx="10" fill="#c9cdf6"/>
+    <path d="M150 380 L250 300 L362 362 L380 380 Z" fill="#8f97e6"/>
+    <path d="M168 336 C196 268 236 300 262 252 S318 196 334 178" fill="none" stroke="#1b1d3a" stroke-width="15" stroke-linecap="round" stroke-dasharray="0.1 30"/>
+    <circle cx="168" cy="336" r="15" fill="#1b1d3a"/>
+    <circle cx="334" cy="176" r="32" fill="#ffd166" stroke="#1b1d3a" stroke-width="10"/>
+  </g>
+</svg>

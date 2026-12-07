@@ -76,14 +76,3 @@ export function TripList({ trips, onDelete, empty, scope = "device" }: {
     </ul>
   );
 }
-
-export function ProfileButton() {
-  const { account, go } = useApp();
-  if (!account) return null;
-  const initial = Array.from(account.name.trim())[0]?.toUpperCase() ?? "?";
-  return (
-    <button type="button" className="avatar" onClick={() => go("profile")} aria-label={`Profile: ${account.name}`}>
-      {initial}
-    </button>
-  );
-}

@@ -1,6 +1,6 @@
 # Day Plan
 
-A mobile-first web app (390 px wide) that plans city days for a traveller: welcome or home → setup → generating → postcard plan with ticket cards → check-in → nearby, plus a "Change the plan" sheet and a profile. The welcome screen offers Google sign-in, then a name-only guest option. Home, Plan and Profile share a bottom bar; nearby is reached from check-in.
+A mobile-first web app (390 px wide) that plans city days for a traveller: welcome or home → setup → generating → postcard plan with ticket cards → check-in → nearby, plus a "Change the plan" sheet and a profile. The welcome screen offers Google sign-in, then a name-only guest option. Every screen after Welcome has the same bottom bar (Home, Plan, Profile); nearby is reached from check-in. Welcome shows only on the first open or after sign-out.
 
 ## Run it
 
@@ -34,7 +34,7 @@ With no keys, the app runs on the stored **Goa** and **Jaipur** samples. Any oth
 - Home, Plan (with its check-in and nearby pages) and Profile share one bottom bar: Home, Plan, Profile. Plan opens the current trip, or Setup when there is none. Each screen has one primary button and at most one decorative stamp, kept clear of text and controls. Tap targets are at least 44 px and text meets WCAG AA contrast in all eight themes.
 - Trips on a device belong to whoever saved them: `guest:<name>` (letter case and extra spaces ignored) or `google:<uid>`. Trips (`dp.guestTrips`) and the last open trip (`dp.lastTrips`, one per person) are shown only to that name or account; a different name on the same device sees none of them. A name is not a password: anyone who types the same name on this device sees that name's trips. Trips saved before owners existed are given to the guest name saved on the device at upgrade time; with no name saved they are kept as unclaimed and shown to nobody.
 - Delete: for a guest, removes the trip from this device only. For a Google account, deletes `users/{uid}/plans/{id}` from Firestore, so it is gone on every device, and also clears it as this device's last trip.
-- Profile: the name, account type, theme, Past trips (open or delete each, with a confirm step), one line on what Delete removes, one line on guest trips, and Sign out. Sign out always clears the guest name; if this person has trips on this device it asks first whether to keep or delete them (only theirs). Trips in a Google account stay in the account.
+- Profile: the name, account type, theme, Last trip and Past trips (open or delete each, with a confirm step), one line on what Delete removes, one line on guest trips, and Sign out. Sign out always clears the guest name; if this person has trips on this device it asks first whether to keep or delete them (only theirs). Trips in a Google account stay in the account.
 - "← New trip" clears the current plan; it stays in Past trips.
 - Guest mode (`src/lib/guest.ts`): a name only. The name and the guest's trips stay in this browser's `localStorage` and are never sent anywhere. Home greets with the first name ("Welcome back, Shreya"). Signing out in Profile forgets the name and asks before deleting any trips.
 
@@ -49,6 +49,15 @@ When a place has no sample and Google has no data for it (Maps not connected, or
 - With no real locations there are no distances: stops are about 20 min apart ("Travel · ~20 min allowance"), a hotel can't be placed (a notice says so), and Nearby says there's nothing to list yet.
 - Time of day is a hard rule for general stops: sunset and evening stops from 4:30 pm, morning stops before noon, museums before 5 pm, dinner from 6 pm.
 - Goa and Jaipur keep their sample plans exactly as before; the type is ignored for them.
+
+## Publishing
+
+- Hosting plan: [docs/HOSTING.md](docs/HOSTING.md) (Firebase Hosting in front of one Cloud Run service; `firebase.json`, `Dockerfile`).
+- What is still missing: [docs/PUBLISHING-CHECKLIST.md](docs/PUBLISHING-CHECKLIST.md).
+- Privacy policy and terms: one source, `src/legal/content.ts`, shown in the app (`#privacy`, `#terms`, linked from Welcome and Profile) and written into the build as `privacy.html` and `terms.html`. Placeholders in [square brackets] must be filled in before launch.
+- Icon and manifest: `public/icon.svg` (plus PNG sizes and a maskable icon) and `public/manifest.webmanifest`.
+- Errors: a screen that fails to render shows "Something went wrong" with Try again and Go to Home; an action that needs the internet while offline (Google sign-in) shows "No connection" with Try again. Stored trips, Goa, Jaipur and general plans work offline once the app has loaded.
+- The API is rate-limited per visitor (`RATE_LIMIT_PER_MIN`, default 60) to protect the Maps bill, and `firestore.rules` checks fields and sizes on every write.
 
 ## Trust rules
 

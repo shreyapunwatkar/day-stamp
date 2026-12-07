@@ -5,10 +5,10 @@ import { findSampleCity } from "../data/sample";
 import { PLACE_KINDS, kindFor } from "../lib/general";
 import { MOODS, type Mood } from "../lib/types";
 import { Stamp } from "../components/Stamps";
-import { ProfileButton } from "../components/Trips";
+import { NavBar } from "../components/NavBar";
 
 export function Setup() {
-  const { input, setInput, startPlan, go, setToast } = useApp();
+  const { input, setInput, startPlan, setToast } = useApp();
   const place = input.place.trim();
   const fill = ((input.hours - 2) / 10) * 100;
   const [live, setLive] = useState<boolean>();
@@ -21,15 +21,11 @@ export function Setup() {
     setInput({ moods: input.moods.includes(m) ? input.moods.filter((x) => x !== m) : [...input.moods, m] });
 
   return (
-    <main className="app no-tabs">
-      <header className="header" style={{ marginTop: 26 }}>
-        <button type="button" className="pill small" onClick={() => go("home")}>← Home</button>
-        <ProfileButton />
-      </header>
-
-      {/* The one decorative element: right of the heading, clear of the header and the form. */}
-      <Stamp kind="hills" size="s2" className="deco" style={{ top: 104, right: 18 }} />
-      <h1 className="display" style={{ margin: "18px 0 16px" }}>
+    <main className="app has-tabs">
+      {/* The one decorative element, top right, clear of the heading and the form. */}
+      <Stamp kind="hills" size="s2" className="deco" style={{ top: 18, right: 14 }} />
+      <p className="eyebrow" style={{ marginTop: 34 }}>New trip</p>
+      <h1 className="display" style={{ margin: "34px 0 16px" }}>
         Where are <em>you going?</em>
       </h1>
 
@@ -112,14 +108,15 @@ export function Setup() {
           ))}
         </div>
 
-        <div style={{ height: 96 }} aria-hidden />
-        <div className="cta-wrap">
+        <div style={{ height: 84 }} aria-hidden />
+        <div className="cta-wrap above-tabs">
           <button className="cta" type="submit">
             <span>{place ? `Plan ${place.split(",")[0]}` : "Plan your trip"}</span>
             <span className="go" aria-hidden>→</span>
           </button>
         </div>
       </form>
+      <NavBar />
     </main>
   );
 }

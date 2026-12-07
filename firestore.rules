@@ -1,9 +1,15 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Each user can read and write only their own plans.
+    // Each user can read, write and delete only their own plans. Nothing else is readable.
     match /users/{uid}/plans/{planId} {
-      allow read, write: if request.auth != null && request.auth.uid == uid;
+      allow read, delete: if request.auth != null && request.auth.uid == uid;
+      // Writes must have exactly the fields the app saves, with sane sizes (a plan is about 20-30 KB).
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['place', 'days', 'createdAt', 'savedAt', 'data'])
+        && request.resource.data.data is string && request.resource.data.data.size() < 900000
+        && request.resource.data.place is string && request.resource.data.place.size() < 200
+        && request.resource.data.days is int && request.resource.data.days >= 0 && request.resource.data.days <= 14;
     }
   }
 }

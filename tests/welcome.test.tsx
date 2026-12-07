@@ -60,14 +60,15 @@ describe("first visit", () => {
     expect(localStorage.getItem(GUEST_KEY)).toBeNull();
   });
 
-  it("a guest name goes straight to Setup, whose header is just Home and the profile button", async () => {
+  it("a guest name goes straight to Setup, which has no header buttons, only the bottom bar", async () => {
     render(<App />);
     await userEvent.type(screen.getByLabelText(/your name/i), "Shreya Punwatkar");
     await userEvent.click(screen.getByRole("button", { name: /continue as guest/i }));
     expect(read(GUEST_KEY)).toEqual({ name: "Shreya Punwatkar" });
     expect(await screen.findByLabelText(/type a place/i)).toBeTruthy();
-    const header = document.querySelector("header")!;
-    expect([...header.querySelectorAll("button")].map((b) => b.getAttribute("aria-label") ?? b.textContent)).toEqual(["← Home", "Profile: Shreya Punwatkar"]);
+    expect(document.querySelector("header")).toBeNull();
+    const nav = screen.getByRole("navigation", { name: "Main" });
+    expect([...nav.querySelectorAll("button")].map((b) => b.textContent)).toEqual(["Home", "Plan", "Profile"]);
     expect(screen.queryByRole("button", { name: /sign in|theme/i })).toBeNull();
     expect(document.querySelector(".stamp")).not.toBeNull();
     expect(document.querySelectorAll(".stamp")).toHaveLength(1);
@@ -252,7 +253,7 @@ describe("profile", () => {
     await userEvent.click(screen.getByRole("button", { name: /continue as guest/i }));
     // Asha has no trips: straight to Setup, and Home shows nothing of Shreya's.
     expect(await screen.findByLabelText(/type a place/i)).toBeTruthy();
-    await userEvent.click(screen.getByRole("button", { name: "← Home" }));
+    await userEvent.click(screen.getByRole("button", { name: "Home" }));
     expect(screen.getByRole("heading", { name: /welcome back, asha/i })).toBeTruthy();
     expect(screen.queryByRole("button", { name: /continue last trip/i })).toBeNull();
     expect(screen.queryByText(/Goa|Jaipur/)).toBeNull();
