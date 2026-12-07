@@ -4,6 +4,7 @@ import { applyTheme, loadTheme, nextTheme, type Theme } from "./lib/themes";
 import { generatePlan } from "./lib/generate";
 import { applyIntent, type Intent } from "./lib/edits";
 import { authConfigured, listPlans, savePlan as fbSave, signOut as fbSignOut, watchUser, type AppUser } from "./lib/firebase";
+import { normalizeParty } from "./lib/party";
 import { clearGuest, greeting, listGuestPlans, loadGuest, saveGuest, saveGuestPlan, type Guest, type KeyValueStore } from "./lib/guest";
 
 /** localStorage, or a no-op store where the browser blocks it (e.g. some private modes). */
@@ -16,10 +17,10 @@ const deviceStore: KeyValueStore = {
 /** Who is using the app: a Google account, a guest (name on this device only), or nobody yet. */
 export type Account = { kind: "google"; name: string } | { kind: "guest"; name: string } | null;
 
-export type Screen = "setup" | "generating" | "plan" | "checkin" | "nearby" | "signin";
-const SCREENS: Screen[] = ["setup", "generating", "plan", "checkin", "nearby", "signin"];
+export type Screen = "welcome" | "setup" | "generating" | "plan" | "checkin" | "nearby";
+const SCREENS: Screen[] = ["welcome", "setup", "generating", "plan", "checkin", "nearby"];
 
-const DEFAULT_INPUT: TripInput = { place: "", days: 2, hours: 6, hotel: "", moods: ["slow-food"] };
+const DEFAULT_INPUT: TripInput = { place: "", days: 2, hours: 6, hotel: "", moods: ["slow-food"], party: { kind: "solo", people: 1 } };
 
 function load<T>(k: string, fallback: T): T {
   try {
@@ -37,8 +38,9 @@ function persist(k: string, v: unknown) {
 }
 
 const screenFromHash = (): Screen => {
-  const h = location.hash.replace(/^#\/?/, "") as Screen;
-  return SCREENS.includes(h) ? h : "setup";
+  const h = location.hash.replace(/^#\/?/, "");
+  if (h === "signin") return "welcome"; // older links
+  return SCREENS.includes(h as Screen) ? (h as Screen) : "setup";
 };
 
 interface GenState { step: number; error?: string; target: string }
@@ -48,7 +50,7 @@ function useAppState() {
   const [input, setInputState] = useState<TripInput>(() => {
     // Older versions stored a start city; it is no longer used, so drop it.
     const { from: _drop, ...saved } = load("dp.input", {}) as Partial<TripInput> & { from?: unknown };
-    return { ...DEFAULT_INPUT, ...saved };
+    return { ...DEFAULT_INPUT, ...saved, party: normalizeParty(saved.party) };
   });
   // Plans stored by older builds use old wording, so they are dropped and rebuilt from Setup.
   const [plan, setPlanState] = useState<Plan | undefined>(() => {
@@ -61,6 +63,7 @@ function useAppState() {
   const [sheet, setSheet] = useState(false);
   const [gen, setGen] = useState<GenState>({ step: 0, target: "" });
   const [user, setUser] = useState<AppUser | null>(null);
+  const [authReady, setAuthReady] = useState(false);
   const [guest, setGuest] = useState<Guest | null>(() => loadGuest(deviceStore));
   const [cloudPlans, setCloudPlans] = useState<Plan[]>([]);
   const [guestPlans, setGuestPlans] = useState<Plan[]>(() => listGuestPlans(deviceStore));
@@ -94,6 +97,18 @@ function useAppState() {
       window.removeEventListener("hashchange", onPop);
     };
   }, []);
+  // Welcome comes first: every other screen needs Google sign-in or a guest name.
+  const hasAccount = !!(user || guest);
+  useEffect(() => {
+    if (!authReady) return;
+    if (!hasAccount && screen !== "welcome") {
+      setScreenState("welcome");
+      try { history.replaceState(null, "", "#welcome"); } catch {}
+    } else if (hasAccount && screen === "welcome" && !afterSignIn.current) {
+      setScreenState("setup");
+      try { history.replaceState(null, "", "#setup"); } catch {}
+    }
+  }, [authReady, hasAccount, screen]);
   useEffect(() => {
     if (!plan && (screen === "plan" || screen === "checkin" || screen === "nearby")) go("setup");
     if (screen === "generating" && !gen.target) go(plan ? "plan" : "setup");
@@ -101,6 +116,7 @@ function useAppState() {
 
   useEffect(() => watchUser((u) => {
     setUser(u);
+    setAuthReady(true);
     if (u) listPlans(u.uid).then(setCloudPlans).catch(() => setCloudPlans([]));
     else setCloudPlans([]);
   }), []);
@@ -190,7 +206,7 @@ function useAppState() {
     if (user) return void doSave(user, plan);
     if (guest) return doGuestSave(plan);
     afterSignIn.current = () => go("plan");
-    go("signin");
+    go("welcome");
   }, [plan, user, guest, doSave, doGuestSave, go]);
 
   /** Name only, kept on this device. Returns an error message when the name can't be used. */
@@ -248,7 +264,7 @@ function useAppState() {
     theme, cycleTheme, input, setInput, plan, updatePlan, screen, go, day, setDay, stopIdx, setStopIdx,
     sheet, setSheet, gen, startPlan, changeMoods, edit, toggleStamp, checkIn, toggleNearby,
     user, account, savedPlans, savedIds, savePlan, onSignedIn, continueAsGuest, openSaved, signOut, toast, setToast,
-    retry: () => run(input),
+    authReady, retry: () => run(input),
   };
 }
 

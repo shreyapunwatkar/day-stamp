@@ -1,6 +1,7 @@
 // Rules-based day planner. Deterministic and pure: same input, same plan.
 import type { Candidate, Day, Fallback, LatLng, Leg, Mood, Plan, Stop, TripInput } from "./types";
 import { moodLabel, PLAN_VERSION } from "./types";
+import { partyNote, partyScore, partyWhy, visitMinutes, walkLimitKm } from "./party";
 
 // ---------- geometry and estimates ----------
 
@@ -16,10 +17,10 @@ export function haversineKm(a: LatLng, b: LatLng): number {
 
 const roundTo = (n: number, step: number) => Math.max(step, Math.round(n / step) * step);
 
-/** Walk under ~1.2 km by road, otherwise drive. Always an estimate. */
-export function estimateLeg(a: LatLng, b: LatLng, preferDrive = false): Leg {
+/** Walk under ~1.2 km by road (less for families), otherwise drive. Always an estimate. */
+export function estimateLeg(a: LatLng, b: LatLng, preferDrive = false, walkKm = 1.2): Leg {
   const km = Math.round(haversineKm(a, b) * 1.3 * 10) / 10; // straight line to rough road distance
-  if (km <= 1.2 && !preferDrive) {
+  if (km <= walkKm && !preferDrive) {
     return { mode: "walk", km, minutes: roundTo((km / 4.5) * 60, 5), source: "estimate" };
   }
   // City traffic for the first 10 km, open road after that.
@@ -119,6 +120,7 @@ function planOneDay(input: TripInput, ctx: PlanContext, used: Set<string>, dayIn
   const start = dayStartMinutes(input);
   const end = start + input.hours * 60;
   const wantsFood = input.moods.includes("slow-food");
+  const walkKm = walkLimitKm(input);
   let t = start;
   let here: LatLng | undefined = hotel;
   let hadLunch = false;
@@ -132,17 +134,18 @@ function planOneDay(input: TripInput, ctx: PlanContext, used: Set<string>, dayIn
     let best: { p: Pick; s: number } | undefined;
     for (const c of pool) {
       if (!free(c) || !filter(c)) continue;
-      const leg = here ? estimateLeg(here, c) : undefined;
+      const leg = here ? estimateLeg(here, c, false, walkKm) : undefined;
       const travel = leg?.minutes ?? 0;
-      let minutes = c.minutes;
+      let minutes = visitMinutes(c, input);
+      const shortMin = visitMinutes(c, input, true);
       let short = false;
       if (t + travel + minutes > end + 10) {
-        if (!allowShort || t + travel + c.shortMinutes > end + 10) continue;
-        minutes = c.shortMinutes;
+        if (!allowShort || t + travel + shortMin > end + 10) continue;
+        minutes = shortMin;
         short = true;
       }
       const km = leg?.km ?? 0;
-      let s = moodScore(c, input.moods) * 10 + slotFit(c, t + travel) * 4 - km * 1.2 - (short ? 6 : 0);
+      let s = moodScore(c, input.moods) * 10 + slotFit(c, t + travel) * 4 - km * 1.2 - (short ? 6 : 0) + partyScore(c, t + travel, input);
       if (picks.length && picks[picks.length - 1].c.type === c.type) s -= 3; // vary the day
       if (!best || s > best.s || (s === best.s && c.id < best.p.c.id)) {
         best = { p: { c, leg, minutes, short }, s };
@@ -248,6 +251,7 @@ export function toStop(c: Candidate, o: StopOpts): Stop {
   if (c.slot === "evening") why.push("It is placed late in the day.");
   if (c.slot === "morning") why.push("It is placed early in the day.");
   if (o.short) why.push(`It is the short version (${o.minutes} min) so the day fits your hours.`);
+  why.push(...partyWhy(c, o.input));
 
   return {
     id: o.id,
@@ -266,6 +270,7 @@ export function toStop(c: Candidate, o: StopOpts): Stop {
     fallback: makeFallback(c, o.pool, o.used),
     facts: c.facts,
     leg: o.leg,
+    partyNote: partyNote(c, o.start, o.input),
   };
 }
 
@@ -306,14 +311,14 @@ export function nearestIndoor(c: Candidate | LatLng, pool: Candidate[], used?: S
 }
 
 /** Recompute start times and legs after an edit. Google route legs are kept when the previous stop is unchanged. */
-export function retime(day: Day, dayStart: number, hotel?: LatLng & { label: string }): Day {
+export function retime(day: Day, dayStart: number, hotel?: LatLng & { label: string }, walkKm = 1.2): Day {
   if (!day.stops[0]) return day;
   let clock = dayStart;
   const stops = day.stops.map((s, i) => {
     const prevId = i === 0 ? "hotel" : day.stops[i - 1].candidateId;
     const from: LatLng | undefined = i === 0 ? hotel : day.stops[i - 1];
     const keep = s.leg && s.leg.source === "google-routes" && s.leg.fromId === prevId;
-    const leg = keep ? s.leg : from ? { ...estimateLeg(from, s), fromId: prevId } : undefined;
+    const leg = keep ? s.leg : from ? { ...estimateLeg(from, s, false, walkKm), fromId: prevId } : undefined;
     clock += leg?.minutes ?? 0;
     const next = { ...s, leg, start: clock };
     clock += s.minutes;

@@ -1,4 +1,5 @@
 // Shared plan model. Pure data: no DOM or React, so a native app can reuse it.
+import type { Party, PartyNote } from "./party";
 
 export type StopType = "sight" | "food" | "view" | "walk";
 export type Mood = "slow-food" | "sights" | "beach" | "culture" | "shopping" | "nightlife";
@@ -51,6 +52,8 @@ export interface Candidate extends LatLng {
   why: string; // one-line reason it is worth it
   facts: Fact[];
   tags?: string[]; // Google place types (live data only)
+  goodForGroups?: boolean; // Google Places (live data only)
+  goodForChildren?: boolean; // Google Places (live data only)
   photoName?: string; // Google Places photo resource name
   photoCredit?: string;
   origin: "sample" | "google";
@@ -88,6 +91,7 @@ export interface Stop extends LatLng {
   facts: Fact[];
   leg?: Leg; // from the previous stop (or hotel)
   stamped?: boolean;
+  partyNote?: PartyNote;
 }
 
 export interface Day {
@@ -101,6 +105,7 @@ export interface TripInput {
   hours: number;
   hotel?: string;
   moods: Mood[];
+  party?: Party; // kind and head count only: no names or contacts
 }
 
 

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useApp } from "../store";
 import { authConfigured, signInGoogle } from "../lib/firebase";
 import { Stamp } from "../components/Stamps";
+import { ThemeButton } from "./Setup";
 
 const GoogleLogo = () => (
   <svg className="g-logo" viewBox="0 0 48 48" aria-hidden>
@@ -12,18 +13,19 @@ const GoogleLogo = () => (
   </svg>
 );
 
-export function SignIn() {
-  const { onSignedIn, continueAsGuest, plan } = useApp();
+/** First screen: Google sign-in on top, then a name-only guest option. */
+export function Welcome() {
+  const { onSignedIn, continueAsGuest } = useApp();
   const [guestName, setGuestName] = useState("");
   const [guestError, setGuestError] = useState<string>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
 
-  const attempt = async (fn: () => Promise<Parameters<typeof onSignedIn>[0]>) => {
+  const google = async () => {
     setBusy(true);
     setError(undefined);
     try {
-      onSignedIn(await fn());
+      onSignedIn(await signInGoogle());
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -32,27 +34,28 @@ export function SignIn() {
   };
 
   return (
-    <main className="app no-tabs">
-      <Stamp kind="wave" size="s2" style={{ top: 70, right: 24 }} />
-      <div style={{ marginTop: 26 }}>
-        <button className="pill small" onClick={() => history.back()}>← Back</button>
-      </div>
-      <p className="eyebrow" style={{ margin: "56px 0 6px" }}>Day plan account</p>
-      <h1 className="display" style={{ fontSize: 40 }}>Save your <em>plans</em></h1>
-      <p className="small muted" style={{ margin: "12px 0 22px" }}>
-        {plan ? `Sign in to save your ${plan.placeLabel} plan and open it on any device.` : "Sign in to save plans and open them on any device."}
+    <main className="app no-tabs welcome">
+      <Stamp kind="sun" size="s2" style={{ top: 96, right: 22 }} />
+      <Stamp kind="hills" size="s2" style={{ top: -26, left: 2 }} />
+      <header className="header" style={{ marginTop: 30, zIndex: 4 }}>
+        <span className="eyebrow">Day plan</span>
+        <ThemeButton />
+      </header>
+
+      <h1 className="display" style={{ margin: "54px 0 10px" }}>
+        Plan a day <em>that fits</em>
+      </h1>
+      <p className="small muted" style={{ margin: "0 0 22px" }}>
+        Stops with times, rain options and a short-on-time version. Anything not yet checked carries a Verify tag.
       </p>
 
       {!authConfigured && (
-        <p className="notice" role="status">
-          Google sign-in isn't connected yet. You can continue as a guest.
-        </p>
+        <p className="notice" role="status">Google sign-in isn't connected yet. You can continue as a guest.</p>
       )}
 
-      <button className="btn block" style={{ marginTop: 16 }} disabled={busy || !authConfigured} onClick={() => attempt(signInGoogle)}>
+      <button className="btn block" style={{ marginTop: 16 }} disabled={busy || !authConfigured} onClick={google}>
         <GoogleLogo /> {busy ? "One moment…" : "Continue with Google"}
       </button>
-
       {error && <p className="notice err" role="alert">{error}</p>}
 
       <div className="divider">or</div>
@@ -88,7 +91,6 @@ export function SignIn() {
           Your name is saved on this device only. As a guest, plans you save stay on this device.
         </p>
       </form>
-
       <p className="small muted" style={{ marginTop: 8 }}>With Google, plans you save are private to you and open on any device.</p>
     </main>
   );

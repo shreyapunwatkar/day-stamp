@@ -2,13 +2,14 @@
 import { DataUnavailable, cityPhoto, geocode, getCandidates, getLegs, mapsAvailable, type LegReq } from "./api";
 import { buildPlan, dayStartMinutes, retime } from "./planner";
 import { findSampleCity } from "../data/sample";
+import { normalizeParty, walkLimitKm } from "./party";
 import type { LatLng, Plan, TripInput } from "./types";
 
 export const STEPS = ["Finding places", "Checking hours and dates", "Working out routes", "Adding rain fallbacks"] as const;
 
 /** Keep only the fields the planner uses (drops a start city stored by older versions). */
 export function cleanInput(i: TripInput): TripInput {
-  return { place: i.place, days: i.days, hours: i.hours, hotel: i.hotel, moods: i.moods };
+  return { place: i.place, days: i.days, hours: i.hours, hotel: i.hotel, moods: i.moods, party: normalizeParty(i.party) };
 }
 
 export async function generatePlan(raw: TripInput, onStep: (i: number) => void = () => {}): Promise<Plan> {
@@ -92,7 +93,7 @@ export async function withGoogleLegs(plan: Plan): Promise<Plan> {
       if (g && stop.leg) stop.leg = { ...stop.leg, km: g.km, minutes: g.minutes, source: "google-routes" };
     });
     // Re-time each day with the new leg lengths, keeping Google legs.
-    return { ...plan, days: days.map((d) => retime(d, dayStartMinutes(plan.input), plan.hotel)) };
+    return { ...plan, days: days.map((d) => retime(d, dayStartMinutes(plan.input), plan.hotel, walkLimitKm(plan.input))) };
   } catch {
     return { ...plan, notices: [...plan.notices, "Route times from Google are unavailable, so travel times are rough estimates."] };
   }

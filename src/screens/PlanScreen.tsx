@@ -7,6 +7,7 @@ import { sceneFor } from "../lib/scene";
 import { FactList, SummaryTag, legText } from "../components/Trust";
 import { Stamp } from "../components/Stamps";
 import { Tabs } from "../components/Tabs";
+import { normalizeParty, partyLabel } from "../lib/party";
 
 const LETTER = { sight: "S", food: "F", view: "V", walk: "W" } as const;
 
@@ -33,6 +34,12 @@ function Ticket({ stop, n, sample, onStamp }: { stop: Stop; n: number; sample: b
         <b>Rain:</b> {stop.fallback.rain.replace(/^If it rains: /, "")}
         {stop.fallback.rainVerify && <> <span className="tag verify">Verify</span></>}
       </p>
+      {stop.partyNote && (
+        <p className="fallback">
+          <b>{stop.partyNote.label}:</b> {stop.partyNote.text}
+          {stop.partyNote.verify && <> <span className="tag verify">Verify</span></>}
+        </p>
+      )}
       <p className="fallback"><b>Short on time:</b> {stop.fallback.short.replace(/^Short on time: /, "")}</p>
       <FactList facts={stop.facts} />
       <div className="foot">
@@ -74,6 +81,7 @@ export function PlanScreen() {
   const totals = dayTotals(d);
   const stamped = d.stops.filter((s) => s.stamped).length;
   const moods = plan.input.moods.map(moodLabel).join(", ") || "Any mood";
+  const who = partyLabel(normalizeParty(plan.input.party));
   const saved = !!account && savedIds.includes(plan.id);
   const first = d.stops[0];
 
@@ -94,7 +102,7 @@ export function PlanScreen() {
         </div>
         <h1 className="serif">Postcard from {plan.placeLabel}</h1>
         <div className="sub">
-          <span className="small muted">Day {d.index + 1} of {plan.days.length} · {moods}</span>
+          <span className="small muted">Day {d.index + 1} of {plan.days.length} · {who} · {moods}</span>
           <button className="pill small" onClick={savePlan} aria-pressed={saved} disabled={saved}>
             {saved ? "Saved ✓" : "Save plan"}
           </button>

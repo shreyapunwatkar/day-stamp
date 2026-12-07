@@ -10,6 +10,7 @@ beforeEach(() => {
   localStorage.clear();
   sessionStorage.clear();
   location.hash = "#setup";
+  localStorage.setItem("dp.guest", JSON.stringify({ name: "Test" })); // Setup needs an account or a guest name
   window.scrollTo = () => {};
   Element.prototype.scrollTo ??= function () {};
   window.matchMedia ??= ((q: string) => ({ matches: false, media: q, addEventListener() {}, removeEventListener() {} })) as never;

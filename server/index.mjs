@@ -82,12 +82,13 @@ const PLACE_FIELDS = [
   "places.id", "places.displayName", "places.location", "places.types", "places.primaryType",
   "places.rating", "places.userRatingCount", "places.regularOpeningHours.weekdayDescriptions",
   "places.priceLevel", "places.photos", "places.shortFormattedAddress", "places.businessStatus",
+  "places.goodForGroups", "places.goodForChildren",
 ].join(",");
 
 export async function textSearch(textQuery, center, max = 8) {
   const body = { textQuery, maxResultCount: max, languageCode: "en" };
   if (center) body.locationBias = { circle: { center: { latitude: center.lat, longitude: center.lng }, radius: 25000 } };
-  return cached(`text:${textQuery}:${center?.lat?.toFixed(3)}:${center?.lng?.toFixed(3)}:${max}`, async () => {
+  return cached(`text2:${textQuery}:${center?.lat?.toFixed(3)}:${center?.lng?.toFixed(3)}:${max}`, async () => {
     const j = await google("https://places.googleapis.com/v1/places:searchText", {
       method: "POST",
       headers: { "Content-Type": "application/json", "X-Goog-Api-Key": KEY, "X-Goog-FieldMask": PLACE_FIELDS },

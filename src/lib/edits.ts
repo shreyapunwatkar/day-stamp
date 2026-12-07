@@ -1,5 +1,6 @@
 // Plan edits for the "Change the plan" sheet. Pure functions over Plan.
 import type { Candidate, Day, Plan, Stop } from "./types";
+import { visitMinutes, walkLimitKm } from "./party";
 import { MAX_RAIN_KM, dayStartMinutes, estimateLeg, fmtDuration, fmtTime, haversineKm, retime, toStop, withTripFallbacks } from "./planner";
 
 export type Intent =
@@ -35,7 +36,7 @@ export interface ChatOption {
 const typeWord: Record<Stop["type"], string> = { sight: "sight", food: "food stop", view: "viewpoint", walk: "walk" };
 
 function withDay(plan: Plan, dayIdx: number, stops: Stop[]): Plan {
-  const day: Day = retime({ index: dayIdx, stops }, dayStartMinutes(plan.input), plan.hotel);
+  const day: Day = retime({ index: dayIdx, stops }, dayStartMinutes(plan.input), plan.hotel, walkLimitKm(plan.input));
   return { ...plan, days: plan.days.map((d, i) => (i === dayIdx ? day : d)) };
 }
 
@@ -62,7 +63,7 @@ function bestReplacement(plan: Plan, t: EditTarget, filter: (c: Candidate) => bo
     .sort((a, b) => haversineKm(stop, a) - haversineKm(stop, b) || a.id.localeCompare(b.id))[0];
 }
 
-function replaceStop(plan: Plan, t: EditTarget, c: Candidate, minutes = c.minutes): Plan {
+function replaceStop(plan: Plan, t: EditTarget, c: Candidate, minutes = visitMinutes(c, plan.input)): Plan {
   const day = plan.days[t.day];
   const old = day.stops[t.stop];
   const prev = day.stops[t.stop - 1];
@@ -72,7 +73,7 @@ function replaceStop(plan: Plan, t: EditTarget, c: Candidate, minutes = c.minute
     id: `${old.id}-r${Date.now().toString(36)}`,
     start: old.start,
     minutes,
-    leg: prev ? estimateLeg(prev, c) : undefined,
+    leg: prev ? estimateLeg(prev, c, false, walkLimitKm(plan.input)) : undefined,
     input: plan.input,
     prev: plan.pool.find((p) => p.id === prev?.candidateId),
     pool: plan.pool,
@@ -213,7 +214,7 @@ function applyIntentRaw(plan: Plan, intent: Intent, t: EditTarget): EditResult {
       const alt = bestReplacement(plan, t, (c) => c.type === "food" && c.meal !== "dinner");
       if (!alt) return { message: "I couldn't find another food stop nearby." };
       const used = usedIds(plan);
-      const s = toStop(alt, { id: `${stop.id}-f`, start: 0, minutes: alt.shortMinutes, input: plan.input, prev: plan.pool.find((p) => p.id === stop.candidateId), pool: plan.pool, used, leg: estimateLeg(stop, alt) });
+      const s = toStop(alt, { id: `${stop.id}-f`, start: 0, minutes: alt.shortMinutes, input: plan.input, prev: plan.pool.find((p) => p.id === stop.candidateId), pool: plan.pool, used, leg: estimateLeg(stop, alt, false, walkLimitKm(plan.input)) });
       const stops = day.stops.slice();
       stops.splice(t.stop + 1, 0, s);
       return { plan: withDay(plan, t.day, stops), message: `Added ${alt.name} after ${stop.name} (${alt.shortMinutes} min).` };
