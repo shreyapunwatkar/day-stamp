@@ -1,6 +1,7 @@
 // Plan edits for the "Change the plan" sheet. Pure functions over Plan.
 import type { Candidate, Day, Plan, Stop } from "./types";
-import { MAX_RAIN_KM, dayStartMinutes, estimateLeg, fmtDuration, fmtTime, haversineKm, retime, toStop, withTripFallbacks } from "./planner";
+import { MAX_RAIN_KM, dayStartMinutes, estimateLeg, fmtDuration, fmtTime, generalSlotOk, haversineKm, legBetween, retime, toStop, withTripFallbacks } from "./planner";
+import { generalDayOf, isGeneralId } from "./general";
 
 export type Intent =
   | "shorter-lunch"
@@ -58,7 +59,8 @@ function bestReplacement(plan: Plan, t: EditTarget, filter: (c: Candidate) => bo
   const stop = plan.days[t.day].stops[t.stop];
   const used = usedIds(plan);
   return plan.pool
-    .filter((c) => !used.has(c.id) && filter(c) && haversineKm(stop, c) * 1.3 <= MAX_SWAP_KM)
+    // General stops have no location: use only the same day's set, so a name never repeats within a day.
+    .filter((c) => !used.has(c.id) && filter(c) && (isGeneralId(c.id) ? generalDayOf(c.id) === t.day && generalSlotOk(c, stop.start) : haversineKm(stop, c) * 1.3 <= MAX_SWAP_KM))
     .sort((a, b) => haversineKm(stop, a) - haversineKm(stop, b) || a.id.localeCompare(b.id))[0];
 }
 
@@ -72,7 +74,7 @@ function replaceStop(plan: Plan, t: EditTarget, c: Candidate, minutes = c.minute
     id: `${old.id}-r${Date.now().toString(36)}`,
     start: old.start,
     minutes,
-    leg: prev ? estimateLeg(prev, c) : undefined,
+    leg: prev ? { ...legBetween(prev, c), fromId: prev.candidateId } : undefined,
     input: plan.input,
     prev: plan.pool.find((p) => p.id === prev?.candidateId),
     pool: plan.pool,
@@ -164,7 +166,9 @@ function applyIntentRaw(plan: Plan, intent: Intent, t: EditTarget): EditResult {
       if (!alt) return { message: "I couldn't find a possible indoor option nearby in this plan." };
       return {
         plan: replaceStop(plan, t, alt),
-        message: `Stop ${t.stop + 1} is now ${alt.name}, ~${estimateLeg(stop, alt).km} km from ${stop.name} (estimate). It's a possible indoor option: verify that it's covered before you go.`,
+        message: isGeneralId(alt.id)
+          ? `Stop ${t.stop + 1} is now ${alt.name.charAt(0).toLowerCase()}${alt.name.slice(1)}, often a covered option. Verify that the place you pick is covered.`
+          : `Stop ${t.stop + 1} is now ${alt.name}, ~${estimateLeg(stop, alt).km} km from ${stop.name} (estimate). It's a possible indoor option: verify that it's covered before you go.`,
       };
     }
     case "less-walking": {
@@ -213,7 +217,7 @@ function applyIntentRaw(plan: Plan, intent: Intent, t: EditTarget): EditResult {
       const alt = bestReplacement(plan, t, (c) => c.type === "food" && c.meal !== "dinner");
       if (!alt) return { message: "I couldn't find another food stop nearby." };
       const used = usedIds(plan);
-      const s = toStop(alt, { id: `${stop.id}-f`, start: 0, minutes: alt.shortMinutes, input: plan.input, prev: plan.pool.find((p) => p.id === stop.candidateId), pool: plan.pool, used, leg: estimateLeg(stop, alt) });
+      const s = toStop(alt, { id: `${stop.id}-f`, start: 0, minutes: alt.shortMinutes, input: plan.input, prev: plan.pool.find((p) => p.id === stop.candidateId), pool: plan.pool, used, leg: legBetween(stop, alt) });
       const stops = day.stops.slice();
       stops.splice(t.stop + 1, 0, s);
       return { plan: withDay(plan, t.day, stops), message: `Added ${alt.name} after ${stop.name} (${alt.shortMinutes} min).` };

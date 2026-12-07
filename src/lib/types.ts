@@ -1,4 +1,5 @@
 // Shared plan model. Pure data: no DOM or React, so a native app can reuse it.
+import type { PlaceKind } from "./general";
 
 export type StopType = "sight" | "food" | "view" | "walk";
 export type Mood = "slow-food" | "sights" | "beach" | "culture" | "shopping" | "nightlife";
@@ -53,14 +54,15 @@ export interface Candidate extends LatLng {
   tags?: string[]; // Google place types (live data only)
   photoName?: string; // Google Places photo resource name
   photoCredit?: string;
-  origin: "sample" | "google";
+  origin: "sample" | "google" | "general";
 }
 
 export interface Leg {
   mode: "walk" | "drive";
   km: number;
   minutes: number;
-  source: "estimate" | "google-routes";
+  /** "allowance": a general plan has no real locations, so this is a flat time between stops, not a route. */
+  source: "estimate" | "google-routes" | "allowance";
   fromId?: string; // candidate id of the stop (or "hotel") this leg starts at
 }
 
@@ -101,6 +103,8 @@ export interface TripInput {
   hours: number;
   hotel?: string;
   moods: Mood[];
+  /** The closest place type, picked by the user. Used only for a general plan. */
+  placeKind?: PlaceKind;
 }
 
 
@@ -131,7 +135,9 @@ export interface Plan {
   hotel?: LatLng & { label: string };
   days: Day[];
   pool: Candidate[]; // every candidate considered, used for edits and fallbacks
-  origin: "sample" | "google";
+  origin: "sample" | "google" | "general";
+  /** Set on a general plan: the place type it was built for, and whether that type was guessed from the name. */
+  general?: { kind: PlaceKind; guessed: boolean };
   createdAt: string;
   notices: string[];
   photo?: PlacePhotoRef;

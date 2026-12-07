@@ -481,3 +481,12 @@ details.facts-wrap summary { cursor: pointer; font-size: 12px; font-weight: 600;
 .trips-empty { margin: 0 2px; }
 .theme-field { margin-top: 14px; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 56px; }
 .theme-field select { min-height: 44px; min-width: 150px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--card-border); background: var(--card-strong); color: var(--ink); font: inherit; font-weight: 600; font-size: 15px; }
+
+/* ---------- General plans ---------- */
+.kind-field { border: 0; min-width: 0; }
+.kind-field legend { float: left; width: 100%; padding: 0; margin-bottom: 4px; }
+.kind-field legend + * { clear: both; }
+.general-banner { display: grid; gap: 10px; font-size: 13.5px; }
+.kind-select { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-weight: 600; }
+.kind-select select { min-height: 44px; min-width: 168px; padding: 0 12px; border-radius: 999px; border: 1px solid currentColor; background: transparent; color: inherit; font: inherit; font-weight: 600; }
+.kind-select select option { color: #111; }

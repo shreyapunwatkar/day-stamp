@@ -42,5 +42,6 @@ export function FactList({ facts }: { facts: Fact[] }) {
 }
 
 export function legText(leg: Leg) {
+  if (leg.source === "allowance") return `About ${leg.minutes} min to get there (a rough allowance, not a route)`;
   return `~${leg.km} km · ~${leg.minutes} min ${leg.mode} (estimate${leg.source === "google-routes" ? ", Google Routes" : ""})`;
 }

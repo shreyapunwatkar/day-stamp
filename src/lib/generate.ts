@@ -2,13 +2,16 @@
 import { DataUnavailable, cityPhoto, geocode, getCandidates, getLegs, mapsAvailable, type LegReq } from "./api";
 import { buildPlan, dayStartMinutes, retime } from "./planner";
 import { findSampleCity } from "../data/sample";
+import { generalDayOf, generalPool, kindFor } from "./general";
 import type { LatLng, Plan, TripInput } from "./types";
 
 export const STEPS = ["Finding places", "Checking hours and dates", "Working out routes", "Adding rain fallbacks"] as const;
 
 /** Keep only the fields the planner uses (drops a start city or "Who's going?" stored by older versions). */
 export function cleanInput(i: TripInput): TripInput {
-  return { place: i.place, days: i.days, hours: i.hours, hotel: i.hotel, moods: i.moods };
+  const out: TripInput = { place: i.place, days: i.days, hours: i.hours, hotel: i.hotel, moods: i.moods };
+  if (i.placeKind) out.placeKind = i.placeKind;
+  return out;
 }
 
 export async function generatePlan(raw: TripInput, onStep: (i: number) => void = () => {}): Promise<Plan> {
@@ -24,6 +27,7 @@ export async function generatePlan(raw: TripInput, onStep: (i: number) => void =
   if (live) {
     try {
       const r = await getCandidates(place, input.moods, input.hotel);
+      if (!r.candidates.length) throw new DataUnavailable(`Google found no places for ${place}.`, "no_places");
       onStep(1);
       if (input.hotel && !r.hotel) notices.push(`We couldn't find "${input.hotel}" on the map, so each day starts at the first stop.`);
       plan = buildPlan(input, {
@@ -31,13 +35,18 @@ export async function generatePlan(raw: TripInput, onStep: (i: number) => void =
         origin: "google", notices, photo: r.photo,
       });
     } catch (e) {
-      if (!sample) throw e;
+      plan = undefined;
+      if (!sample) {
+        notices.push(`Live Google data isn't available for this place (${(e as Error).message}).`);
+        return buildGeneralPlan(input, notices);
+      }
       notices.push(`Live Google data is unavailable (${(e as Error).message}), so this plan uses the stored sample for ${sample.label}.`);
     }
   } else if (!sample) {
-    throw new DataUnavailable(
-      `Google Maps isn't connected yet, so we can only plan Goa and Jaipur from stored samples. Try one of those for now.`,
-    );
+    onStep(1);
+    const p = buildGeneralPlan(input, notices);
+    onStep(3);
+    return p;
   } else {
     notices.push(`Google Maps isn't connected yet, so this plan uses the stored sample for ${sample.label}. Check every fact marked Verify.`);
   }
@@ -70,6 +79,30 @@ export async function generatePlan(raw: TripInput, onStep: (i: number) => void =
   if (live) plan = await withGoogleLegs(plan);
   onStep(3);
   return plan;
+}
+
+/** Title-case the first part of what was typed: "bengaluru, india" becomes "Bengaluru". */
+export function placeName(place: string): string {
+  return place.split(",")[0].trim().replace(/\s+/g, " ").replace(/(^|[\s-])(\p{L})/gu, (_, a: string, b: string) => a + b.toUpperCase());
+}
+
+/**
+ * A general plan from the place's type, for a place with no sample and no Google data.
+ * Stops name only a kind of place, every fact is "verify" and travel is a flat allowance.
+ */
+export function buildGeneralPlan(input: TripInput, notices: string[] = []): Plan {
+  const { kind, guessed } = kindFor(input);
+  const n = [...notices];
+  if (input.hotel?.trim()) n.push(`We can't place "${input.hotel.trim()}" without map data, so each day starts at the first stop.`);
+  return buildPlan(input, {
+    pool: generalPool(kind, input.days),
+    center: { lat: 0, lng: 0 },
+    placeLabel: placeName(input.place),
+    origin: "general",
+    general: { kind, guessed },
+    notices: n,
+    allow: (c, d) => generalDayOf(c.id) === d,
+  });
 }
 
 /** Replace estimated legs with Google Routes legs where Google answers. Still labelled estimates in the UI. */

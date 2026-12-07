@@ -1,6 +1,7 @@
 // Rules-based day planner. Deterministic and pure: same input, same plan.
 import type { Candidate, Day, Fallback, LatLng, Leg, Mood, Plan, Stop, TripInput } from "./types";
 import { moodLabel, PLAN_VERSION } from "./types";
+import { TRAVEL_ALLOWANCE, isGeneralId } from "./general";
 
 // ---------- geometry and estimates ----------
 
@@ -26,6 +27,13 @@ export function estimateLeg(a: LatLng, b: LatLng, preferDrive = false): Leg {
   const drive = km <= 10 ? (km / 22) * 60 : (10 / 22) * 60 + ((km - 10) / 45) * 60;
   return { mode: "drive", km, minutes: roundTo(drive + 5, 5), source: "estimate" };
 }
+
+/** A general plan has no real locations: leave a flat time between stops instead of a route. */
+export const allowanceLeg = (): Leg => ({ mode: "walk", km: 0, minutes: TRAVEL_ALLOWANCE, source: "allowance" });
+
+/** The leg between two stops: an allowance for general stops, else an estimate from coordinates. */
+export const legBetween = (a: LatLng, b: LatLng & { id?: string; candidateId?: string }): Leg =>
+  isGeneralId(b.candidateId ?? b.id ?? "") ? allowanceLeg() : estimateLeg(a, b);
 
 export const walkMinutes = (km: number) => Math.max(1, Math.round((km / 4.5) * 60));
 
@@ -74,6 +82,17 @@ function slotFit(c: Candidate, t: number): number {
   }
 }
 
+/** General stops have no real hours to go on, so their time of day is a hard rule ("a sunset spot" only in the evening). */
+export function generalSlotOk(c: Candidate, t: number): boolean {
+  const h = t / 60;
+  switch (c.slot) {
+    case "morning": return h < 12;
+    case "afternoon": return h >= 12 && h < 18;
+    case "evening": return h >= 16.5;
+    default: return c.type === "food" || h < (c.type === "sight" ? 17 : 19); // no museum after 5, nothing outdoor late at night
+  }
+}
+
 function matchedMoods(c: Candidate, moods: Mood[]): string[] {
   return c.moods.filter((m) => moods.includes(m)).map(moodLabel);
 }
@@ -82,6 +101,8 @@ export interface PlanContext {
   pool: Candidate[];
   center: LatLng;
   hotel?: LatLng & { label: string };
+  /** Only these candidates may be used on a given day (general plans keep one set per day). */
+  allow?: (c: Candidate, dayIndex: number) => boolean;
 }
 
 interface Pick {
@@ -126,14 +147,16 @@ function planOneDay(input: TripInput, ctx: PlanContext, used: Set<string>, dayIn
   let snacks = 0;
   const picks: Pick[] = [];
 
-  const free = (c: Candidate) => !used.has(c.id);
+  const free = (c: Candidate) => !used.has(c.id) && (!ctx.allow || ctx.allow(c, dayIndex));
 
   const choose = (filter: (c: Candidate) => boolean, allowShort: boolean): Pick | undefined => {
     let best: { p: Pick; s: number } | undefined;
     for (const c of pool) {
       if (!free(c) || !filter(c)) continue;
-      const leg = here ? estimateLeg(here, c) : undefined;
+      // A general day's first stop has no travel before it (there is no hotel to come from).
+      const leg = here && !(c.origin === "general" && !picks.length && !hotel) ? legBetween(here, c) : undefined;
       const travel = leg?.minutes ?? 0;
+      if (c.origin === "general" && !generalSlotOk(c, t + travel)) continue;
       let minutes = c.minutes;
       const shortMin = c.shortMinutes;
       let short = false;
@@ -166,12 +189,13 @@ function planOneDay(input: TripInput, ctx: PlanContext, used: Set<string>, dayIn
     if (!hadLunch && lunchSpan && t >= LUNCH_FROM && t <= LUNCH_UNTIL) {
       p = choose((c) => c.meal === "lunch", true) ?? choose((c) => c.type === "food" && c.meal !== "dinner", true);
       if (p) hadLunch = true;
-    } else if (!hadDinner && t >= DINNER_FROM && end - t >= 60) {
+    } else if (!hadDinner && t >= (pool[0]?.origin === "general" ? 18 * 60 : DINNER_FROM) && end - t >= 60) {
       p = choose((c) => c.meal === "dinner" || (c.type === "food" && c.slot === "evening"), true);
       if (p) hadDinner = true;
     }
     if (!p) {
-      const snackOk = wantsFood && snacks < 1 && t >= 15 * 60 && t < 18 * 60;
+      // General plans always allow one afternoon break, so the day can reach its evening stops.
+      const snackOk = (wantsFood || pool[0]?.origin === "general") && snacks < 1 && t >= 15 * 60 && t < 18 * 60;
       p =
         choose((c) => (c.type !== "food" || (snackOk && c.meal === "snack")) && moodScore(c, input.moods) > 0, true) ??
         choose((c) => c.type !== "food", true);
@@ -231,7 +255,7 @@ function reasonFor(c: Candidate, moods: string[], o: StopOpts): string {
   if (c.why) return c.why;
   const kind = c.meal === "lunch" ? "A lunch stop" : c.meal === "dinner" ? "A dinner stop" : c.meal === "snack" ? "A break" : TYPE_NOUN[c.type];
   const fit = moods.length ? ` for your ${moods.join(" and ")} mood${moods.length > 1 ? "s" : ""}` : "";
-  const near = o.leg && o.prev ? `, ~${o.leg.km} km from ${o.prev.name} (estimate)` : "";
+  const near = o.leg && o.prev && o.leg.source !== "allowance" ? `, ~${o.leg.km} km from ${o.prev.name} (estimate)` : "";
   return `${kind} in ${c.area}${fit}${near}.`;
 }
 
@@ -239,7 +263,9 @@ export function toStop(c: Candidate, o: StopOpts): Stop {
   const moods = matchedMoods(c, o.input.moods);
   const why: string[] = c.why ? [c.why] : [];
   if (moods.length) why.push(`It fits your ${moods.join(" and ")} mood${moods.length > 1 ? "s" : ""}.`);
-  if (o.leg) {
+  if (o.leg?.source === "allowance") {
+    why.push(`It leaves about ${o.leg.minutes} min to get here from the last stop: a rough allowance, not a route.`);
+  } else if (o.leg) {
     const from = o.fromHotel ? `your hotel area (${o.fromHotel})` : o.prev ? o.prev.name : "the last stop";
     why.push(
       `It is about ${o.leg.km} km from ${from}: a ${o.leg.minutes} min ${o.leg.mode} (estimate).`,
@@ -279,6 +305,10 @@ export const MAX_RAIN_KM = 5;
  */
 export function makeFallback(c: Candidate, pool: Candidate[], used?: Set<string>): Fallback {
   const short = `Short on time: ${c.shortTip.charAt(0).toLowerCase()}${c.shortTip.slice(1)} (${c.shortMinutes} min).`;
+  if (c.origin === "general") {
+    if (c.indoor) return { rain: "If it rains: this kind of stop is often covered.", rainVerify: true, short };
+    return { rain: "If it rains: swap in a covered stop, such as a museum or a café.", rainVerify: true, short };
+  }
   if (c.indoor) return { rain: "If it rains: this may be a covered option.", rainVerify: true, short };
   const alt = nearestIndoor(c, pool, used, c.type === "food");
   const leg = alt ? estimateLeg(c, alt) : undefined;
@@ -314,7 +344,8 @@ export function retime(day: Day, dayStart: number, hotel?: LatLng & { label: str
     const prevId = i === 0 ? "hotel" : day.stops[i - 1].candidateId;
     const from: LatLng | undefined = i === 0 ? hotel : day.stops[i - 1];
     const keep = s.leg && s.leg.source === "google-routes" && s.leg.fromId === prevId;
-    const leg = keep ? s.leg : from ? { ...estimateLeg(from, s), fromId: prevId } : undefined;
+    const general = isGeneralId(s.candidateId);
+    const leg = keep ? s.leg : general ? (i === 0 ? undefined : { ...allowanceLeg(), fromId: prevId }) : from ? { ...estimateLeg(from, s), fromId: prevId } : undefined;
     clock += leg?.minutes ?? 0;
     const next = { ...s, leg, start: clock };
     clock += s.minutes;
@@ -353,7 +384,7 @@ export function withTripFallbacks(days: Day[], pool: Candidate[]): Day[] {
 
 export function buildPlan(
   input: TripInput,
-  ctx: PlanContext & { placeLabel: string; origin: Plan["origin"]; notices?: string[]; photo?: Plan["photo"] },
+  ctx: PlanContext & { placeLabel: string; origin: Plan["origin"]; notices?: string[]; photo?: Plan["photo"]; general?: Plan["general"] },
 ): Plan {
   const planned = planDays(input, ctx);
   const days = withTripFallbacks(planned.days, ctx.pool);
@@ -371,6 +402,7 @@ export function buildPlan(
     createdAt: new Date().toISOString(),
     notices: [...(ctx.notices ?? []), ...notices],
     photo: ctx.photo,
+    general: ctx.general,
     savedNearby: [],
   };
 }

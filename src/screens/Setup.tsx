@@ -1,4 +1,8 @@
+import { useEffect, useState } from "react";
 import { useApp } from "../store";
+import { mapsAvailable } from "../lib/api";
+import { findSampleCity } from "../data/sample";
+import { PLACE_KINDS, kindFor } from "../lib/general";
 import { MOODS, type Mood } from "../lib/types";
 import { Stamp } from "../components/Stamps";
 import { ProfileButton } from "../components/Trips";
@@ -7,6 +11,11 @@ export function Setup() {
   const { input, setInput, startPlan, go, setToast } = useApp();
   const place = input.place.trim();
   const fill = ((input.hours - 2) / 10) * 100;
+  const [live, setLive] = useState<boolean>();
+  useEffect(() => { let on = true; mapsAvailable().then((v) => on && setLive(v)); return () => { on = false; }; }, []);
+  // No sample and no Google: the plan will be general, so ask for the closest place type (guessed from the name).
+  const general = !!place && live === false && !findSampleCity(place);
+  const { kind, guessed } = kindFor(input);
 
   const toggleMood = (m: Mood) =>
     setInput({ moods: input.moods.includes(m) ? input.moods.filter((x) => x !== m) : [...input.moods, m] });
@@ -40,12 +49,28 @@ export function Setup() {
             type="text"
             id="place-input"
             value={input.place}
-            onChange={(e) => setInput({ place: e.target.value })}
+            onChange={(e) => setInput({ place: e.target.value, placeKind: undefined })}
             placeholder="Jaipur, Goa, Kochi"
             autoComplete="off"
             enterKeyHint="go"
           />
         </label>
+
+        {general && (
+          <fieldset className="glass field kind-field">
+            <legend className="eyebrow">Closest place type{guessed ? ", guessed from the name" : ""}</legend>
+            <p className="small muted" style={{ margin: "2px 0 10px" }}>
+              We have no place data for {place.split(",")[0]} yet, so you'll get a general plan for this type.
+            </p>
+            <div className="chips compact">
+              {PLACE_KINDS.map((k) => (
+                <button key={k.id} type="button" className="chip" aria-pressed={kind === k.id} onClick={() => setInput({ placeKind: k.id })}>
+                  {k.label}
+                </button>
+              ))}
+            </div>
+          </fieldset>
+        )}
 
         <div className="glass field">
           <div className="row">

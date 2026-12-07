@@ -6,10 +6,12 @@ import { PostcardImage } from "../components/Photo";
 import { sceneFor } from "../lib/scene";
 import { FactList, SummaryTag, legText } from "../components/Trust";
 import { NavBar } from "../components/NavBar";
+import { PLACE_KINDS, generalBanner, type PlaceKind } from "../lib/general";
 
 const LETTER = { sight: "S", food: "F", view: "V", walk: "W" } as const;
 
 function Ticket({ stop, n, sample, onStamp }: { stop: Stop; n: number; sample: boolean; onStamp: () => void }) {
+  const general = stop.candidateId.startsWith("gen-");
   return (
     <article className={`ticket${stop.stamped ? " stamped" : ""}`} aria-label={`Stop ${n}: ${stop.name}`}>
       <div className="top">
@@ -23,8 +25,8 @@ function Ticket({ stop, n, sample, onStamp }: { stop: Stop; n: number; sample: b
         <span>{fmtTime(stop.start)}</span>
         <span className="dot" />
         <span>{fmtDuration(stop.minutes)}</span>
-        <span className="dot" />
-        <span className="muted" style={{ fontWeight: 500 }}>{stop.area}</span>
+        {stop.area && <><span className="dot" />
+        <span className="muted" style={{ fontWeight: 500 }}>{stop.area}</span></>}
       </div>
       <p className="reason">{stop.reason}</p>
       <div className="perf" />
@@ -38,6 +40,7 @@ function Ticket({ stop, n, sample, onStamp }: { stop: Stop; n: number; sample: b
         <div className="tags">
           <SummaryTag facts={stop.facts} />
           {sample && <span className="tag est">Sample data</span>}
+          {general && <span className="tag est">General stop</span>}
         </div>
         <button className="stamp-btn" aria-pressed={!!stop.stamped} onClick={onStamp}>
           {stop.stamped ? "Stamped ✓" : "Stamp it"}
@@ -48,7 +51,7 @@ function Ticket({ stop, n, sample, onStamp }: { stop: Stop; n: number; sample: b
 }
 
 export function PlanScreen() {
-  const { plan, day, setDay, stopIdx, setStopIdx, toggleStamp, go, setSheet, newTrip } = useApp();
+  const { plan, day, setDay, stopIdx, setStopIdx, toggleStamp, go, setSheet, newTrip, changePlaceKind } = useApp();
   const scroller = useRef<HTMLDivElement>(null);
 
   // Keep the visible card in sync with the stop the sheet edits.
@@ -98,6 +101,17 @@ export function PlanScreen() {
         </div>
       )}
 
+      {plan.general && (
+        <section className="notice general-banner" role="status" aria-label="General plan">
+          <p style={{ margin: 0 }}>{generalBanner(plan.general.kind)}</p>
+          <label className="kind-select">
+            <span>Place type{plan.general.guessed ? " (guessed)" : ""}</span>
+            <select value={plan.general.kind} onChange={(e) => changePlaceKind(e.target.value as PlaceKind)}>
+              {PLACE_KINDS.map((k) => <option key={k.id} value={k.id}>{k.label}</option>)}
+            </select>
+          </label>
+        </section>
+      )}
       {plan.notices.map((n, i) => <p key={i} className="notice" role="status">{n}</p>)}
 
       <div className="stat-row">
@@ -115,8 +129,17 @@ export function PlanScreen() {
               {i > 0 && s.leg && (
                 <div className="leg-link" title={legText(s.leg)}>
                   <span className="line" />
-                  <span className="eyebrow">{s.leg.mode === "walk" ? "Walk" : "Ride"}</span>
-                  <span className="est">~{s.leg.minutes} min<br />~{s.leg.km} km<br />estimate</span>
+                  {s.leg.source === "allowance" ? (
+                    <>
+                      <span className="eyebrow">Travel</span>
+                      <span className="est">~{s.leg.minutes} min<br />allowance</span>
+                    </>
+                  ) : (
+                    <>
+                      <span className="eyebrow">{s.leg.mode === "walk" ? "Walk" : "Ride"}</span>
+                      <span className="est">~{s.leg.minutes} min<br />~{s.leg.km} km<br />estimate</span>
+                    </>
+                  )}
                 </div>
               )}
               <Ticket stop={s} n={i + 1} sample={plan.origin === "sample"} onStamp={() => toggleStamp(s.id)} />

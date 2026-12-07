@@ -44,7 +44,7 @@ export function Nearby() {
   }, [plan, day, stopIdx]);
 
   useEffect(() => {
-    if (!plan || !anchor) return;
+    if (!plan || !anchor || plan.origin === "general") return;
     let off = false;
     setItems(null);
     setNotice(undefined);
@@ -87,7 +87,11 @@ export function Nearby() {
       <h1 className="display inline" style={{ fontSize: 36, marginBottom: 18 }}>Nearby <em>finds</em></h1>
 
       {notice && <p className="notice" role="status">{notice}</p>}
-      {items === null ? (
+      {plan.origin === "general" ? (
+        <p className="notice" role="status">
+          This is a general plan, so there are no real places to list yet. Look around your stop, and check anything before you go.
+        </p>
+      ) : items === null ? (
         <p className="small muted" style={{ marginTop: 20 }}>Looking around…</p>
       ) : items.length === 0 ? (
         <p className="notice">Nothing found near this stop.</p>
@@ -127,9 +131,11 @@ export function Nearby() {
           })}
         </div>
       )}
-      <p className="small muted" style={{ margin: "16px 2px 0" }}>
-        Bars show relative distance: longer is closer. Estimates only, so check hours before you go.
-      </p>
+      {plan.origin !== "general" && (
+        <p className="small muted" style={{ margin: "16px 2px 0" }}>
+          Bars show relative distance: longer is closer. Estimates only, so check hours before you go.
+        </p>
+      )}
       {plan.savedNearby.length > 0 && (
         <section style={{ marginTop: 22 }}>
           <div className="eyebrow" style={{ marginBottom: 8 }}>Saved ({plan.savedNearby.length})</div>

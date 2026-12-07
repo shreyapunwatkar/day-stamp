@@ -1,7 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { PLAN_VERSION, type Mood, type Plan, type SavedNearby, type TripInput } from "./lib/types";
 import { applyTheme, loadTheme, nextTheme, type Theme } from "./lib/themes";
-import { generatePlan } from "./lib/generate";
+import { buildGeneralPlan, generatePlan } from "./lib/generate";
+import type { PlaceKind } from "./lib/general";
 import { applyIntent, type Intent } from "./lib/edits";
 import { authConfigured, deletePlan as fbDelete, listPlans, savePlan as fbSave, signOut as fbSignOut, watchUser, type AppUser } from "./lib/firebase";
 import {
@@ -196,6 +197,17 @@ function useAppState() {
     if (p) setToast("Plan updated for your new moods.");
   }, [input, run]);
 
+  /** Change the place type of a general plan: rebuilt in place, so it stays one trip. */
+  const changePlaceKind = useCallback((kind: PlaceKind) => {
+    if (!plan || plan.origin !== "general") return;
+    const next = { ...plan.input, placeKind: kind };
+    setInputState((i) => ({ ...i, placeKind: kind }));
+    const notices = plan.notices.filter((n) => !n.startsWith("We can't place"));
+    setPlanState({ ...buildGeneralPlan(next, notices), id: plan.id, createdAt: plan.createdAt });
+    setDay(0);
+    setStopIdx(0);
+  }, [plan]);
+
   const edit = useCallback((intent: Intent, target = { day, stop: stopIdx }) => {
     if (!plan) return "Make a plan first.";
     const r = applyIntent(plan, intent, target);
@@ -338,7 +350,7 @@ function useAppState() {
 
   return {
     theme, setTheme, input, setInput, plan, updatePlan, screen, go, day, setDay, stopIdx, setStopIdx,
-    sheet, setSheet, gen, startPlan, changeMoods, edit, toggleStamp, checkIn, toggleNearby,
+    sheet, setSheet, gen, startPlan, changeMoods, changePlaceKind, edit, toggleStamp, checkIn, toggleNearby,
     user, account, savedPlans, continueLastTrip, newTrip, deleteTrip, deviceTrips, onSignedIn, continueAsGuest, openSaved, signOut, toast, setToast,
     authReady, retry: () => run(input),
   };

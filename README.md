@@ -12,7 +12,7 @@ npm test                 # planner, trust rules, edits, welcome, home, profile a
 npm run build && npm start   # production: one server on :8787
 ```
 
-With no keys, the app runs on the stored **Goa** and **Jaipur** samples. Other places show a clear "data unavailable" message.
+With no keys, the app runs on the stored **Goa** and **Jaipur** samples. Any other place gets a **general plan** built from its type (see below).
 
 ## Keys (environment variables only)
 
@@ -37,6 +37,18 @@ With no keys, the app runs on the stored **Goa** and **Jaipur** samples. Other p
 - Profile: the name, account type, theme, Past trips (open or delete each, with a confirm step), one line on what Delete removes, one line on guest trips, and Sign out. Sign out always clears the guest name; if this person has trips on this device it asks first whether to keep or delete them (only theirs). Trips in a Google account stay in the account.
 - "← New trip" clears the current plan; it stays in Past trips.
 - Guest mode (`src/lib/guest.ts`): a name only. The name and the guest's trips stay in this browser's `localStorage` and are never sent anywhere. Home greets with the first name ("Welcome back, Shreya"). Signing out in Profile forgets the name and asks before deleting any trips.
+
+## General plans
+
+When a place has no sample and Google has no data for it (Maps not connected, or no results), the app builds a general day plan from the place's type instead of showing an error (`src/lib/general.ts`).
+
+- Four types: **Coastal town** (beach, seafood, sunset), **Heritage or fort city** (forts, old quarters, a viewpoint), **Hill town** (viewpoints, walks, a café) and **City** (markets, a museum, food).
+- The type is guessed from the name (a short list of well-known places, then words such as "beach", "fort", "-garh" or "hills"; City when there is no hint). Setup shows the guess as "Closest place type, guessed from the name" with the four types to pick from, and the plan shows it again in a dropdown that rebuilds the plan in place.
+- Stops name only a kind of place ("A beach stop", "A fort", "A sunset spot"), never a real place. Every fact is unchecked, so every card shows **Verify**, plus a "General stop" tag.
+- A banner reads "This is a general plan for a coastal town. Real places and hours aren't checked yet." (with the chosen type).
+- With no real locations there are no distances: stops are about 20 min apart ("Travel · ~20 min allowance"), a hotel can't be placed (a notice says so), and Nearby says there's nothing to list yet.
+- Time of day is a hard rule for general stops: sunset and evening stops from 4:30 pm, morning stops before noon, museums before 5 pm, dinner from 6 pm.
+- Goa and Jaipur keep their sample plans exactly as before; the type is ignored for them.
 
 ## Trust rules
 

@@ -35,7 +35,10 @@ export function genericScene(pool: Candidate[]): "coast" | "city" | "hills" {
   return "city";
 }
 
-export function sceneFor(plan: Pick<Plan, "placeLabel" | "pool">): Scene {
+const KIND_SCENE = { coastal: "coast", hill: "hills", heritage: "city", city: "city" } as const;
+
+export function sceneFor(plan: Pick<Plan, "placeLabel" | "pool"> & { general?: Plan["general"] }): Scene {
+  if (plan.general) return KIND_SCENE[plan.general.kind];
   return landmarkScene(plan.placeLabel) ?? genericScene(plan.pool);
 }
 
