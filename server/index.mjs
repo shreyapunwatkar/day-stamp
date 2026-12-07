@@ -108,6 +108,14 @@ async function geocode(q) {
   });
 }
 
+/** Photo reference plus the author attribution Google asks us to show with it. */
+function photoInfo(p) {
+  if (!p?.name) return undefined;
+  const a = p.authorAttributions?.[0];
+  const uri = typeof a?.uri === "string" && /^https:\/\//.test(a.uri) ? a.uri : undefined;
+  return { name: p.name, credit: a?.displayName || undefined, creditUri: uri };
+}
+
 // ---------- routes ----------
 app.get("/api/health", (_req, res) => res.json({ maps: !!KEY }));
 
@@ -145,21 +153,24 @@ app.get("/api/candidates", route(async (req) => {
   }
   const candidates = await buildCandidates({ place: where.label, center: where, moods, search: textSearch });
   if (candidates.length < 3) throw new Unavailable(`Google Maps has too few places for ${where.label} to build a plan.`, 404, "not_found");
-  const cityPhoto = (await textSearch(where.label, where, 1).catch(() => []))[0]?.photos?.[0];
+  const cityPhoto = (await textSearch(where.label, where, 1).catch((e) => {
+    if (e.code === "maps_unavailable") throw e;
+    return [];
+  }))[0]?.photos?.[0];
   return {
     label: where.label,
     center: { lat: where.lat, lng: where.lng },
     hotel: hotelAt,
     candidates,
-    photo: cityPhoto ? { name: cityPhoto.name, credit: cityPhoto.authorAttributions?.[0]?.displayName } : undefined,
+    photo: photoInfo(cityPhoto),
   };
 }));
 
 app.get("/api/cityphoto", route(async (req) => {
   const q = String(req.query.q || "").trim().slice(0, 120);
-  const p = (await textSearch(q, undefined, 1))[0]?.photos?.[0];
+  const p = photoInfo((await textSearch(q, undefined, 1))[0]?.photos?.[0]);
   if (!p) throw new Unavailable("No photo found.", 404, "not_found");
-  return { name: p.name, credit: p.authorAttributions?.[0]?.displayName };
+  return p;
 }));
 
 const MODES = { walk: "WALK", drive: "DRIVE" };

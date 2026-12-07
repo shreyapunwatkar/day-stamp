@@ -117,6 +117,7 @@ export async function buildCandidates({ place, center, moods, search }) {
         meal: type === "food" ? (g.food || (types.includes("cafe") ? "snack" : "lunch")) : undefined,
         why: whyFor(type, p, g, place),
         facts: factsFor(p, type, checkedOn),
+        tags: types.slice(0, 12), // Google place types, used to pick a postcard scene
         photoName: p.photos?.[0]?.name,
         photoCredit: p.photos?.[0]?.authorAttributions?.[0]?.displayName,
         origin: "google",

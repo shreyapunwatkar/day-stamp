@@ -2,7 +2,8 @@ import { useEffect, useRef } from "react";
 import { useApp } from "../store";
 import { moodLabel, type Stop } from "../lib/types";
 import { dayTotals, fmtDuration, fmtTime } from "../lib/planner";
-import { PlacePhoto } from "../components/Photo";
+import { PostcardImage } from "../components/Photo";
+import { sceneFor } from "../lib/scene";
 import { FactList, SummaryTag, legText } from "../components/Trust";
 import { Stamp } from "../components/Stamps";
 import { Tabs } from "../components/Tabs";
@@ -77,7 +78,7 @@ export function PlanScreen() {
     <main className="app">
       <section className="postcard" style={{ marginTop: 0 }}>
         <div className="photo">
-          <PlacePhoto name={plan.photo?.name} credit={plan.photo?.credit} place={plan.placeLabel} />
+          <PostcardImage photo={plan.photo} scene={sceneFor(plan)} place={plan.placeLabel} />
           <div className="photo-top">
             <button className="pill small" onClick={() => go("setup")}>← New trip</button>
             <span className="pill small">{fmtDuration(totals.minutes)} planned</span>

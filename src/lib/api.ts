@@ -1,5 +1,5 @@
 // Client for the Day Plan API. Responses are cached in sessionStorage too.
-import type { Candidate, LatLng } from "./types";
+import type { Candidate, LatLng, PlacePhotoRef } from "./types";
 
 export class DataUnavailable extends Error {
   constructor(message: string, public code: string = "maps_unavailable") {
@@ -38,7 +38,7 @@ export interface CandidatesResponse {
   center: LatLng;
   hotel?: LatLng & { label: string };
   candidates: Candidate[];
-  photo?: { name: string; credit?: string };
+  photo?: PlacePhotoRef;
 }
 
 export const getCandidates = (place: string, moods: string[], hotel?: string) => {
@@ -53,7 +53,7 @@ export const reverseCity = (lat: number, lng: number) =>
   call<{ label: string }>(`/api/reverse?lat=${lat.toFixed(2)}&lng=${lng.toFixed(2)}`);
 
 export const cityPhoto = (q: string) =>
-  call<{ name: string; credit?: string }>(`/api/cityphoto?q=${encodeURIComponent(q)}`, undefined, `photo:${q.toLowerCase()}`);
+  call<PlacePhotoRef>(`/api/cityphoto?q=${encodeURIComponent(q)}`, undefined, `photo:${q.toLowerCase()}`);
 
 export interface LegReq { from: LatLng; to: LatLng; mode: "walk" | "drive" }
 export const getLegs = (legs: LegReq[]) =>

@@ -50,6 +50,7 @@ export interface Candidate extends LatLng {
   meal?: Meal;
   why: string; // one-line reason it is worth it
   facts: Fact[];
+  tags?: string[]; // Google place types (live data only)
   photoName?: string; // Google Places photo resource name
   photoCredit?: string;
   origin: "sample" | "google";
@@ -108,6 +109,13 @@ export interface StartLeg {
   source: "estimate" | "google-routes";
 }
 
+/** A Google Places photo and its author attribution. */
+export interface PlacePhotoRef {
+  name: string;
+  credit?: string;
+  creditUri?: string;
+}
+
 export interface SavedNearby {
   id: string;
   name: string;
@@ -128,7 +136,7 @@ export interface Plan {
   createdAt: string;
   notices: string[];
   startLeg?: StartLeg;
-  photo?: { name: string; credit?: string };
+  photo?: PlacePhotoRef;
   savedNearby: SavedNearby[];
   checkedInStopId?: string;
 }
