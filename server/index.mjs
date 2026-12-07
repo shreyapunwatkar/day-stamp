@@ -82,7 +82,6 @@ const PLACE_FIELDS = [
   "places.id", "places.displayName", "places.location", "places.types", "places.primaryType",
   "places.rating", "places.userRatingCount", "places.regularOpeningHours.weekdayDescriptions",
   "places.priceLevel", "places.photos", "places.shortFormattedAddress", "places.businessStatus",
-  "places.goodForGroups", "places.goodForChildren",
 ].join(",");
 
 export async function textSearch(textQuery, center, max = 8) {

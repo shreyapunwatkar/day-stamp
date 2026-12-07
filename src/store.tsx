@@ -4,7 +4,6 @@ import { applyTheme, loadTheme, nextTheme, type Theme } from "./lib/themes";
 import { generatePlan } from "./lib/generate";
 import { applyIntent, type Intent } from "./lib/edits";
 import { authConfigured, deletePlan as fbDelete, listPlans, savePlan as fbSave, signOut as fbSignOut, watchUser, type AppUser } from "./lib/firebase";
-import { normalizeParty } from "./lib/party";
 import {
   LAST_TRIPS_KEY, clearGuest, deleteGuestPlan, deleteTripsFor, googleOwner, greeting, guestOwner, listAllGuestTrips,
   loadGuest, loadLastTrips, migrateLegacyTrips, saveGuest, saveGuestPlan, type Guest, type KeyValueStore,
@@ -23,7 +22,7 @@ export type Account = { kind: "google"; name: string } | { kind: "guest"; name: 
 export type Screen = "welcome" | "home" | "profile" | "setup" | "generating" | "plan" | "checkin" | "nearby";
 const SCREENS: Screen[] = ["welcome", "home", "profile", "setup", "generating", "plan", "checkin", "nearby"];
 
-const DEFAULT_INPUT: TripInput = { place: "", days: 2, hours: 6, hotel: "", moods: ["slow-food"], party: { kind: "solo", people: 1 } };
+const DEFAULT_INPUT: TripInput = { place: "", days: 2, hours: 6, hotel: "", moods: ["slow-food"] };
 
 function load<T>(k: string, fallback: T): T {
   try {
@@ -51,9 +50,9 @@ interface GenState { step: number; error?: string; target: string }
 function useAppState() {
   const [theme, setThemeState] = useState<Theme>(loadTheme);
   const [input, setInputState] = useState<TripInput>(() => {
-    // Older versions stored a start city; it is no longer used, so drop it.
-    const { from: _drop, ...saved } = load("dp.input", {}) as Partial<TripInput> & { from?: unknown };
-    return { ...DEFAULT_INPUT, ...saved, party: normalizeParty(saved.party) };
+    // Older versions stored a start city and "Who's going?"; neither is used now, so drop them.
+    const { from: _from, party: _party, ...saved } = load("dp.input", {}) as Partial<TripInput> & { from?: unknown; party?: unknown };
+    return { ...DEFAULT_INPUT, ...saved };
   });
   // First visit opens on Welcome; a returning user (Google or a saved guest name) opens on Home.
   const [screen, setScreenState] = useState<Screen>("welcome");

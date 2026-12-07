@@ -76,8 +76,6 @@ function factsFor(p, type, checkedOn) {
   if (p.priceLevel && PRICE[p.priceLevel]) facts.push({ kind: "price", label: "Price level", value: PRICE[p.priceLevel], status: "checked", ...src });
   else facts.push({ kind: "price", label: type === "food" ? "Price for two" : "Entry fee", status: "verify" });
   if (p.rating) facts.push({ kind: "rating", label: "Rating", value: `${p.rating} ★ from ${p.userRatingCount ?? 0} reviews`, status: "checked", ...src });
-  if (typeof p.goodForGroups === "boolean") facts.push({ kind: "note", label: "Good for groups", value: p.goodForGroups ? "Yes" : "No", status: "checked", ...src });
-  if (typeof p.goodForChildren === "boolean") facts.push({ kind: "note", label: "Good for children", value: p.goodForChildren ? "Yes" : "No", status: "checked", ...src });
   if (p.shortFormattedAddress) facts.push({ kind: "address", label: "Address", value: p.shortFormattedAddress, status: "checked", ...src });
   return facts;
 }
@@ -119,8 +117,6 @@ export async function buildCandidates({ place, center, moods, search }) {
         meal: type === "food" ? (g.food || (types.includes("cafe") ? "snack" : "lunch")) : undefined,
         why: whyFor(type, p, g, place),
         facts: factsFor(p, type, checkedOn),
-        goodForGroups: typeof p.goodForGroups === "boolean" ? p.goodForGroups : undefined,
-        goodForChildren: typeof p.goodForChildren === "boolean" ? p.goodForChildren : undefined,
         tags: types.slice(0, 12), // Google place types, used to pick a postcard scene
         photoName: p.photos?.[0]?.name,
         photoCredit: p.photos?.[0]?.authorAttributions?.[0]?.displayName,

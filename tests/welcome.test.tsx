@@ -12,7 +12,7 @@ import type { Plan } from "../src/lib/types";
 const makePlan = (place: "Goa" | "Jaipur", days = 1): Plan => {
   const c = findSampleCity(place)!;
   return buildPlan(
-    { place, days, hours: 6, moods: ["sights"], party: { kind: "couple", people: 2 } },
+    { place, days, hours: 6, moods: ["sights"] },
     { pool: c.pool, center: { lat: c.center[0], lng: c.center[1] }, placeLabel: place, origin: "sample" },
   );
 };
@@ -91,7 +91,7 @@ describe("returning user: home", () => {
     lastFor("Shreya", makePlan("Goa"));
     render(<App />);
     const card = screen.getByRole("button", { name: /continue last trip/i });
-    expect(card.textContent).toMatch(/Goa.*1 day · Couple/);
+    expect(card.textContent).toMatch(/Goa.*1 day · 6 h a day/);
     await userEvent.click(card);
     expect(await screen.findByRole("heading", { name: /postcard from goa/i })).toBeTruthy();
   });

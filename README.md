@@ -8,7 +8,7 @@ A mobile-first web app (390 px wide) that plans city days for a traveller: welco
 npm install
 cp .env.example .env     # add keys (optional, see below)
 npm run dev              # web on :5173, API on :8787
-npm test                 # planner, trust rules, edits, party rules, welcome and guest path
+npm test                 # planner, trust rules, edits, welcome, home, profile and guest path
 npm run build && npm start   # production: one server on :8787
 ```
 
@@ -34,7 +34,6 @@ With no keys, the app runs on the stored **Goa** and **Jaipur** samples. Other p
 - Delete: for a guest, removes the trip from this device only. For a Google account, deletes `users/{uid}/plans/{id}` from Firestore, so it is gone on every device, and also clears it as this device's last trip.
 - Profile: the name, Past trips (open or delete each, with a confirm step) and Sign out. Sign out always clears the guest name; if this person has trips on this device it asks first whether to keep or delete them (only theirs). Plans in a Google account stay in the account.
 - "← New trip" clears the current plan; saved trips stay in Past trips.
-- "Who's going?" (`src/lib/party.ts`): Solo, Couple, Family or Friends, plus a head count (2–12 for families and friends). Only the kind and the number are kept: no names, emails or contacts. Families get longer visits, walks only up to ~0.8 km, and possibly covered stops first between 11:30 and 4 pm (the "indoor" hint is unchecked, so those notes carry Verify). Friends, and any party of 5 or more, get food stops for a bigger table: Google's `goodForGroups` is used when present and named as the source; on sample data the card says to ask for a table, with a Verify tag. `goodForGroups` and `goodForChildren` are Places "Atmosphere" fields, billed at a higher SKU.
 - Guest mode (`src/lib/guest.ts`): a name only. The name and any plans saved as a guest stay in this browser's `localStorage` and are never sent anywhere. The greeting uses the first name ("Hi Shreya"). "Not <name>?" forgets the name and keeps the device's plans.
 
 ## Trust rules

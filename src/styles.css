@@ -472,16 +472,6 @@ details.facts-wrap summary { cursor: pointer; font-size: 12px; font-weight: 600;
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
 
-/* ---------- Who's going ---------- */
-fieldset.field { border: 0; margin: 0; min-width: 0; }
-fieldset.field + .field, .field + fieldset.field { margin-top: 12px; }
-.party legend { float: left; width: 100%; padding: 0; }
-.party .party-kinds { clear: both; margin-top: 10px; flex-wrap: nowrap; gap: 6px; }
-.party .party-kinds .chip { flex: 1 1 0; min-width: 0; padding: 0 6px; height: 38px; font-size: 13.5px; }
-.party .people-row { margin-top: 10px; }
-.big-num.small-num { display: block; font-size: 26px; }
-.round-btn.sm { width: 40px; height: 40px; font-size: 20px; }
-.party .hint { margin: 8px 0 0; font-size: 12.5px; color: var(--ink-2); line-height: 1.35; }
 
 /* ---------- Welcome: last trip ---------- */
 .last-trip { display: grid; gap: 2px; width: 100%; text-align: left; padding: 16px 22px; border-radius: 26px; }

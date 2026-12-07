@@ -1,11 +1,10 @@
 import { useState } from "react";
 import { useApp } from "../store";
 import type { Plan } from "../lib/types";
-import { normalizeParty, partyLabel } from "../lib/party";
 import { authConfigured } from "../lib/firebase";
 
 const tripLine = (p: Plan) =>
-  `${p.days.length} day${p.days.length === 1 ? "" : "s"} · ${partyLabel(normalizeParty(p.input.party))}`;
+  `${p.days.length} day${p.days.length === 1 ? "" : "s"} · ${p.input.hours} h a day`;
 
 export function LastTripCard({ onOpen }: { onOpen: () => void }) {
   const { plan } = useApp();
