@@ -24,6 +24,7 @@ vi.mock("../src/lib/firebase", () => ({
   authConfigured: true,
   watchUser: (cb: (u: unknown) => void) => { cb({ uid: "u1", name: "Shreya P", email: "" }); return () => {}; },
   signInGoogle: vi.fn(),
+  redirectError: async () => undefined,
   savePlan: vi.fn(async () => {}),
   listPlans: fb.listPlans,
   deletePlan: fb.deletePlan,

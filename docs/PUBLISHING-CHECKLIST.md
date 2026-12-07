@@ -20,25 +20,19 @@ Nothing gets published until you confirm.
 
   Then set the publishing status to In production.
 - ⬜ **Sign-in domain.** Set `VITE_FIREBASE_AUTH_DOMAIN` to your own domain, served by Firebase Hosting, so sign-in isn't blocked by Safari.
-- 🔧 **Redirect fallback.** Add a fallback to `signInWithRedirect` where popups are blocked, for example in an app saved to the home screen on iPhone.
+- ✅ **Redirect fallback.** Where popups are blocked (an app saved to the home screen on iPhone, some in-app browsers), sign-in goes to Google and comes back.
 - 🔧 **In-app account deletion.** Add "Delete my account" to Profile. Today the privacy policy says "contact us", which works but is weaker than a button.
 
 ## 2. Firebase rules
 - ✅ `firestore.rules`: each user can read, write and delete only `users/{uid}/plans/*`. Writes must have the five fields the app saves, with size limits.
-- ⬜ **Test the rules** in the Firebase Emulator or the Rules Playground. Check that:
-  - you can read and write your own plan;
-  - another account's plan is denied;
-  - a request without sign-in is denied;
-  - a document over the size limit is denied.
-
-  These rules haven't been run yet; the tests here use a stand-in for Firebase.
-- ⬜ **Deploy the rules** with `firebase deploy --only firestore:rules`.
+- ✅ **Rules tested** in the Firestore emulator (`npm run test:rules`, 7 tests): your own trips can be read, listed, written and deleted; another account's trips can't be read, listed, written or deleted; nothing works without sign-in; extra fields and oversized trips are refused.
+- ⬜ **Deploy the rules** once the project exists: `firebase deploy --only firestore:rules` (`docs/HOSTING.md`, step 2).
 
 ## 3. Maps key
 - ✅ The key is read only by the server, from `GOOGLE_MAPS_API_KEY`, and is never in the browser build. This is checked on every build.
 - ✅ The server caches Google's answers for 24 hours, and the API is rate-limited per visitor (60 a minute by default).
-- ⬜ **Enable the APIs:** Places API (New), Routes API, Geocoding API and Maps Static API.
-- ⬜ **Restrict the key** to those four APIs. Store it in Secret Manager.
+- ⬜ **Enable the APIs:** Places API (New), Routes API and Maps Static API (the Geocoding API is no longer used: places are found with Places Text Search).
+- ⬜ **Restrict the key** to those three APIs and put it straight into Secret Manager (commands in `docs/HOSTING.md`, step 4).
 - ⬜ **Set daily quotas** on each API, plus a **budget alert** on the billing account.
 - ✅ Place photos (postcard and each stop's stamp) come through the server, which fetches them with the key and caches the image bytes for `PHOTO_CACHE_HOURS` (default 24). The browser only ever loads `/api/photo` from your own domain, and without a key it gets nothing.
 - ⬜ **Check Google's attribution rules** for Places content against the screens. "Photo: Google" plus the photographer's name (linked when Google gives a link) is shown on the postcard and on each stop with a photo, and "Map: Google" on maps. Confirm nothing else is required.

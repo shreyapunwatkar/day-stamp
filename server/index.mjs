@@ -9,13 +9,17 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildCandidates, photoInfo } from "./candidates.mjs";
 
+// The Maps key. Locally it comes from the server's environment (.env, never committed).
+// On Cloud Run it comes from Secret Manager: `--set-secrets GOOGLE_MAPS_API_KEY=GOOGLE_MAPS_API_KEY:latest`
+// puts the secret into this same variable, so the code is identical. The browser never sees it:
+// every Google request below is made here, with the key in the X-Goog-Api-Key header.
 const KEY = process.env.GOOGLE_MAPS_API_KEY?.trim();
 const PORT = Number(process.env.API_PORT || process.env.PORT || 8787);
 const TTL_MS = Number(process.env.CACHE_TTL_HOURS || 24) * 3600 * 1000;
 const root = path.dirname(fileURLToPath(import.meta.url));
-const CACHE_DIR = path.join(root, "..", ".cache");
+const CACHE_DIR = process.env.CACHE_DIR || path.join(root, "..", ".cache");
 
-const app = express();
+export const app = express();
 app.disable("x-powered-by");
 // Behind a proxy (Firebase Hosting, Cloud Run), trust that many hops for the client IP used by the rate limit.
 app.set("trust proxy", Number(process.env.TRUST_PROXY_HOPS ?? 1));
@@ -122,14 +126,21 @@ export async function textSearch(textQuery, center, max = 8) {
   });
 }
 
+// Finding the place itself uses Places Text Search too, so the key travels only in a header.
 async function geocode(q) {
-  return cached(`geo:${q.toLowerCase()}`, async () => {
-    const j = await google(`https://maps.googleapis.com/maps/api/geocode/json?address=${encodeURIComponent(q)}&key=${KEY}`);
-    if (j.status === "ZERO_RESULTS") throw new Unavailable(`We couldn't find "${q}". Check the spelling or add the state or country.`, 404, "not_found");
-    if (j.status !== "OK") throw new Unavailable(`Geocoding is unavailable (${j.status}).`, 502, "upstream_error");
-    const r = j.results[0];
-    const city = r.address_components.find((c) => c.types.includes("locality")) ?? r.address_components[0];
-    return { label: city.long_name, address: r.formatted_address, lat: r.geometry.location.lat, lng: r.geometry.location.lng };
+  return cached(`geo2:${q.toLowerCase()}`, async () => {
+    const j = await google("https://places.googleapis.com/v1/places:searchText", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json", "X-Goog-Api-Key": KEY,
+        "X-Goog-FieldMask": "places.displayName,places.formattedAddress,places.location,places.addressComponents",
+      },
+      body: JSON.stringify({ textQuery: q, maxResultCount: 1 }),
+    });
+    const r = j.places?.[0];
+    if (!r?.location) throw new Unavailable(`We couldn't find "${q}". Check the spelling or add the state or country.`, 404, "not_found");
+    const city = r.addressComponents?.find((c) => c.types?.includes("locality"));
+    return { label: city?.longText || r.displayName?.text || q, address: r.formattedAddress, lat: r.location.latitude, lng: r.location.longitude };
   });
 }
 
@@ -258,7 +269,7 @@ async function photoBytes(name, w) {
       return entry;
     }
   } catch {}
-  const r = await fetch(`https://places.googleapis.com/v1/${name}/media?maxWidthPx=${w}&key=${KEY}`, { redirect: "follow" });
+  const r = await fetch(`https://places.googleapis.com/v1/${name}/media?maxWidthPx=${w}`, { redirect: "follow", headers: { "X-Goog-Api-Key": KEY } });
   const type = r.headers.get("content-type") || "";
   if (!r.ok || !/^image\/(jpeg|png|webp)$/.test(type.split(";")[0])) throw new Unavailable("Photo not available.", 502, "upstream");
   const buf = Buffer.from(await r.arrayBuffer());
@@ -290,7 +301,8 @@ app.get("/api/photo", async (req, res) => {
   }
 });
 
-// Static map for the Today screen only. Proxied because the URL contains the key.
+// Static map for the check-in screen only. Maps Static takes the key in the URL, so this request
+// is made here and only the image goes to the browser.
 app.get("/api/staticmap", async (req, res) => {
   try {
     requireKey();
@@ -322,6 +334,9 @@ if (process.env.NODE_ENV === "production" && existsSync(dist)) {
   app.get(/^(?!\/api\/).*/, (_req, res) => res.sendFile(path.join(dist, "index.html")));
 }
 
-app.listen(PORT, () => {
-  console.log(`[api] http://localhost:${PORT}  live maps: ${KEY ? "on" : "off (set GOOGLE_MAPS_API_KEY)"}`);
-});
+// Listen only when run directly (npm run dev / npm start / Cloud Run), not when a test imports the app.
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  app.listen(PORT, () => {
+    console.log(`[api] http://localhost:${PORT}  live maps: ${KEY ? "on" : "off (set GOOGLE_MAPS_API_KEY)"}`);
+  });
+}

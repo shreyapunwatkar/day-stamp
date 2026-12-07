@@ -9,6 +9,7 @@ vi.mock("../src/lib/firebase", () => ({
   authConfigured: true,
   watchUser: (cb: (u: unknown) => void) => { cb(null); return () => {}; },
   signInGoogle: fb.signInGoogle,
+  redirectError: async () => undefined,
   savePlan: vi.fn(async () => {}),
   listPlans: vi.fn(async () => []),
   deletePlan: vi.fn(async () => {}),

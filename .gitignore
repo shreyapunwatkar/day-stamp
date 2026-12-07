@@ -7,3 +7,8 @@ dist
 *.tsbuildinfo
 *.zip
 release/
+*.log
+.firebaserc
+.firebase/
+service-account*.json
+*-credentials.json

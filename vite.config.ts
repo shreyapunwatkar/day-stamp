@@ -1,4 +1,5 @@
-import { defineConfig, type Plugin } from "vite";
+import { defineConfig } from "vitest/config";
+import type { Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import { LEGAL, legalHtml } from "./src/legal/content";
 
@@ -18,5 +19,9 @@ export default defineConfig({
   server: {
     port: 5173,
     proxy: { "/api": "http://localhost:8787" },
+  },
+  test: {
+    // The Firestore rules tests need the emulator: run them with `npm run test:rules`.
+    exclude: ["**/node_modules/**", "tests/rules/**"],
   },
 });

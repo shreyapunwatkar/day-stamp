@@ -8,8 +8,10 @@ A mobile-first web app (390 px wide) that plans city days for a traveller: welco
 npm install
 cp .env.example .env     # add keys (optional, see below)
 npm run dev              # web on :5173, API on :8787
-npm test                 # planner, trust rules, edits, welcome, home, profile and guest path
-npm run build && npm start   # production: one server on :8787
+npm test                 # app and Maps-server tests
+npm run test:rules       # firestore.rules in the Firestore emulator (needs Java)
+npm run build && npm run check:build   # build, then fail if a key or a direct Google call is in the site
+npm start                # production: one server on :8787
 ```
 
 With no keys, the app runs on the stored **Goa** and **Jaipur** samples. Any other place gets a **general plan** built from its type (see below).
@@ -18,7 +20,7 @@ With no keys, the app runs on the stored **Goa** and **Jaipur** samples. Any oth
 
 | Variable | Where | What |
 | --- | --- | --- |
-| `GOOGLE_MAPS_API_KEY` | server | Places API (New), Routes API, Geocoding API and Maps Static API enabled. Never sent to the browser. |
+| `GOOGLE_MAPS_API_KEY` | server | Places API (New), Routes API and Maps Static API. Read only by the server (Secret Manager on Cloud Run); never sent to the browser. |
 | `CACHE_TTL_HOURS` | server | Cache lifetime for Google responses (default 24). Memory + `.cache/` on disk. |
 | `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_APP_ID` | browser | Firebase web config (public by design). In Firebase, turn on the Google sign-in provider (v1 is Google-only). Deploy `firestore.rules` so each user can read and write only `users/{uid}/plans/*`. |
 

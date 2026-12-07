@@ -1,0 +1,19 @@
+# Files Cloud Build never receives for `gcloud run deploy --source .` (mirrors .dockerignore and .gitignore).
+.gcloudignore
+.git
+.gitignore
+node_modules
+dist
+release
+.cache
+.env
+.env.*
+!.env.example
+.firebaserc
+.firebase/
+service-account*.json
+*-credentials.json
+*.zip
+*.log
+docs
+tests

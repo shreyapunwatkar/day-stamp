@@ -1,8 +1,10 @@
-// Firebase Auth (Google sign-in only in v1) and Firestore for saved plans.
-// Config comes from VITE_FIREBASE_* environment variables.
+// Firebase Auth (Google sign-in) and Firestore for a signed-in user's trips.
+// Config comes from VITE_FIREBASE_* at build time. The Firebase web config is public by design:
+// what protects the data is firestore.rules (each user reads and writes only users/{uid}/plans).
 import { initializeApp, type FirebaseApp } from "firebase/app";
 import {
-  getAuth, GoogleAuthProvider, signInWithPopup, signOut as fbSignOut, onAuthStateChanged, type User,
+  getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, signOut as fbSignOut,
+  onAuthStateChanged, type User,
 } from "firebase/auth";
 import { getFirestore, doc, setDoc, getDocs, collection, deleteDoc, query, orderBy, limit } from "firebase/firestore";
 import type { Plan } from "./types";
@@ -39,8 +41,31 @@ const friendly = (e: unknown): Error => {
   return new Error(map[code] || (e as Error)?.message || "Sign-in failed.");
 };
 
-export async function signInGoogle() {
-  try { return toUser((await signInWithPopup(getAuth(fb()), new GoogleAuthProvider())).user); } catch (e) { throw friendly(e); }
+// A popup is the smoothest sign-in, but an app opened from the home screen (iPhone) and some
+// in-app browsers block popups. There the whole page goes to Google and comes back.
+const POPUP_BLOCKED = new Set(["auth/popup-blocked", "auth/operation-not-supported-in-this-environment", "auth/cancelled-popup-request"]);
+const standalone = () =>
+  typeof window !== "undefined" &&
+  ((navigator as Navigator & { standalone?: boolean }).standalone === true || window.matchMedia?.("(display-mode: standalone)").matches === true);
+
+/** Signs in with Google. Returns the user, or null when the page is going to Google (redirect). */
+export async function signInGoogle(): Promise<AppUser | null> {
+  const auth = getAuth(fb());
+  const provider = new GoogleAuthProvider();
+  provider.setCustomParameters({ prompt: "select_account" });
+  if (standalone()) { await signInWithRedirect(auth, provider); return null; }
+  try {
+    return toUser((await signInWithPopup(auth, provider)).user);
+  } catch (e) {
+    if (POPUP_BLOCKED.has((e as { code?: string })?.code ?? "")) { await signInWithRedirect(auth, provider); return null; }
+    throw friendly(e);
+  }
+}
+
+/** After coming back from a redirect sign-in: a friendly error if it failed, otherwise nothing. */
+export async function redirectError(): Promise<string | undefined> {
+  if (!authConfigured) return undefined;
+  try { await getRedirectResult(getAuth(fb())); return undefined; } catch (e) { return friendly(e).message; }
 }
 export const signOut = () => fbSignOut(getAuth(fb()));
 

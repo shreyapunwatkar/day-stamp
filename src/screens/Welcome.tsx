@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useApp } from "../store";
-import { authConfigured, signInGoogle } from "../lib/firebase";
+import { authConfigured, redirectError, signInGoogle } from "../lib/firebase";
 
 const GoogleLogo = () => (
   <svg className="g-logo" viewBox="0 0 48 48" aria-hidden>
@@ -19,6 +19,8 @@ export function Welcome() {
   const [guestError, setGuestError] = useState<string>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
+  // Back from a redirect sign-in that failed: say why.
+  useEffect(() => { let on = true; void redirectError().then((m) => on && m && setError(m)); return () => { on = false; }; }, []);
 
   const google = async () => {
     if (user) return go("home"); // already signed in on this device
@@ -26,7 +28,8 @@ export function Welcome() {
     setBusy(true);
     setError(undefined);
     try {
-      onSignedIn(await signInGoogle());
+      const u = await signInGoogle();
+      if (u) onSignedIn(u); // null: the page is going to Google and will come back signed in
     } catch (e) {
       if (!navigator.onLine || /no connection/i.test((e as Error).message)) return needConnection(() => void google());
       setError((e as Error).message);
