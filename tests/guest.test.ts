@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
-  GUEST_KEY, GUEST_PLANS_KEY, cleanName, clearGuest, greeting, listGuestPlans, loadGuest, nameError, saveGuest, saveGuestPlan,
+  GUEST_KEY, GUEST_TRIPS_KEY, LAST_TRIPS_KEY, LEGACY_GUEST_PLANS_KEY, LEGACY_LAST_PLAN_KEY, UNCLAIMED, cleanName, clearGuest,
+  deleteGuestPlan, deleteTripsFor, greeting, guestOwner, listGuestPlans, loadGuest, loadLastTrips, migrateLegacyTrips, nameError,
+  saveGuest, saveGuestPlan,
   type KeyValueStore,
 } from "../src/lib/guest";
 import { buildPlan } from "../src/lib/planner";
@@ -54,24 +56,72 @@ describe("guest storage (this device only)", () => {
     expect(loadGuest(s)).toBeNull();
     const throwing: KeyValueStore = { getItem: () => { throw new Error("blocked"); }, setItem: () => {}, removeItem: () => {} };
     expect(loadGuest(throwing)).toBeNull();
-    expect(listGuestPlans(throwing)).toEqual([]);
+    expect(listGuestPlans(throwing, guestOwner("A"))).toEqual([]);
   });
-  it("saves plans on the device, newest first, without duplicates", () => {
+  const SHREYA = guestOwner("Shreya");
+  const ASHA = guestOwner("Asha");
+
+  it("matches a name regardless of case and extra spaces, but not a different name", () => {
+    expect(guestOwner("  shreya ")).toBe(SHREYA);
+    expect(guestOwner("SHREYA")).toBe(SHREYA);
+    expect(guestOwner("Shreya P")).not.toBe(SHREYA);
+  });
+
+  it("saves plans per name, newest first, without duplicates", () => {
     const s = memory();
-    const a = plan("Goa"), b = plan("Jaipur");
-    saveGuestPlan(s, a);
-    saveGuestPlan(s, b);
-    saveGuestPlan(s, a);
-    expect(listGuestPlans(s).map((p) => p.placeLabel)).toEqual(["Goa", "Jaipur"]);
+    const a = plan("Goa"), b = plan("Jaipur"), c = plan("Goa");
+    saveGuestPlan(s, SHREYA, a);
+    saveGuestPlan(s, SHREYA, b);
+    saveGuestPlan(s, SHREYA, a);
+    saveGuestPlan(s, ASHA, c);
+    expect(listGuestPlans(s, SHREYA).map((p) => p.id)).toEqual([a.id, b.id]);
+    expect(listGuestPlans(s, ASHA).map((p) => p.id)).toEqual([c.id]);
+    expect(listGuestPlans(s, guestOwner("Ravi"))).toEqual([]);
   });
-  it("forgetting the name keeps device plans unless asked", () => {
+
+  it("deleting touches only that name's trip", () => {
+    const s = memory();
+    const a = plan("Goa"), b = plan("Goa");
+    saveGuestPlan(s, SHREYA, a);
+    saveGuestPlan(s, ASHA, b);
+    deleteGuestPlan(s, SHREYA, b.id); // Asha's trip id, but asked as Shreya: nothing happens
+    expect(listGuestPlans(s, ASHA)).toHaveLength(1);
+    deleteGuestPlan(s, SHREYA, a.id);
+    expect(listGuestPlans(s, SHREYA)).toEqual([]);
+    expect(listGuestPlans(s, ASHA)).toHaveLength(1);
+  });
+
+  it("forgetting the name keeps trips; deleteTripsFor removes only that name's trips and last trip", () => {
     const s = memory();
     saveGuest(s, "Shreya");
-    saveGuestPlan(s, plan());
+    saveGuestPlan(s, SHREYA, plan());
+    saveGuestPlan(s, ASHA, plan());
+    s.setItem(LAST_TRIPS_KEY, JSON.stringify({ [SHREYA]: plan(), [ASHA]: plan() }));
     clearGuest(s);
     expect(loadGuest(s)).toBeNull();
-    expect(listGuestPlans(s)).toHaveLength(1);
-    clearGuest(s, true);
-    expect(s.data.has(GUEST_PLANS_KEY)).toBe(false);
+    expect(listGuestPlans(s, SHREYA)).toHaveLength(1);
+    deleteTripsFor(s, SHREYA);
+    expect(listGuestPlans(s, SHREYA)).toEqual([]);
+    expect(Object.keys(loadLastTrips(s))).toEqual([ASHA]);
+    expect(listGuestPlans(s, ASHA)).toHaveLength(1);
+  });
+
+  it("moves trips saved before names were tracked to the name saved on the device", () => {
+    const s = memory();
+    const a = plan("Goa"), last = plan("Jaipur");
+    s.setItem(LEGACY_GUEST_PLANS_KEY, JSON.stringify([a]));
+    s.setItem(LEGACY_LAST_PLAN_KEY, JSON.stringify(last));
+    migrateLegacyTrips(s, SHREYA);
+    expect(listGuestPlans(s, SHREYA).map((p) => p.id)).toEqual([a.id]);
+    expect(loadLastTrips(s)[SHREYA].id).toBe(last.id);
+    expect(s.data.has(LEGACY_GUEST_PLANS_KEY) || s.data.has(LEGACY_LAST_PLAN_KEY)).toBe(false);
+  });
+
+  it("with no name saved, older trips are kept but shown to nobody", () => {
+    const s = memory();
+    s.setItem(LEGACY_GUEST_PLANS_KEY, JSON.stringify([plan()]));
+    migrateLegacyTrips(s, undefined);
+    expect(JSON.parse(s.getItem(GUEST_TRIPS_KEY)!)[0].owner).toBe(UNCLAIMED);
+    expect(listGuestPlans(s, guestOwner("Anyone"))).toEqual([]);
   });
 });

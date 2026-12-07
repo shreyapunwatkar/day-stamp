@@ -5,7 +5,10 @@ import { generatePlan } from "./lib/generate";
 import { applyIntent, type Intent } from "./lib/edits";
 import { authConfigured, deletePlan as fbDelete, listPlans, savePlan as fbSave, signOut as fbSignOut, watchUser, type AppUser } from "./lib/firebase";
 import { normalizeParty } from "./lib/party";
-import { clearGuest, deleteGuestPlan, greeting, listGuestPlans, loadGuest, saveGuest, saveGuestPlan, type Guest, type KeyValueStore } from "./lib/guest";
+import {
+  LAST_TRIPS_KEY, clearGuest, deleteGuestPlan, deleteTripsFor, googleOwner, greeting, guestOwner, listAllGuestTrips,
+  loadGuest, loadLastTrips, migrateLegacyTrips, saveGuest, saveGuestPlan, type Guest, type KeyValueStore,
+} from "./lib/guest";
 
 /** localStorage, or a no-op store where the browser blocks it (e.g. some private modes). */
 const deviceStore: KeyValueStore = {
@@ -52,11 +55,6 @@ function useAppState() {
     const { from: _drop, ...saved } = load("dp.input", {}) as Partial<TripInput> & { from?: unknown };
     return { ...DEFAULT_INPUT, ...saved, party: normalizeParty(saved.party) };
   });
-  // Plans stored by older builds use old wording, so they are dropped and rebuilt from Setup.
-  const [plan, setPlanState] = useState<Plan | undefined>(() => {
-    const p = load<Plan | undefined>("dp.plan", undefined);
-    return p?.version === PLAN_VERSION ? p : undefined;
-  });
   // First visit opens on Welcome; a returning user (Google or a saved guest name) opens on Home.
   const [screen, setScreenState] = useState<Screen>("welcome");
   const [day, setDay] = useState(0);
@@ -65,19 +63,47 @@ function useAppState() {
   const [gen, setGen] = useState<GenState>({ step: 0, target: "" });
   const [user, setUser] = useState<AppUser | null>(null);
   const [authReady, setAuthReady] = useState(false);
-  const [guest, setGuest] = useState<Guest | null>(() => loadGuest(deviceStore));
+  const [guest, setGuest] = useState<Guest | null>(() => {
+    const g = loadGuest(deviceStore);
+    // Trips saved before they had owners go to the name saved on this device now (if any).
+    migrateLegacyTrips(deviceStore, g ? guestOwner(g.name) : undefined);
+    return g;
+  });
   const [cloudPlans, setCloudPlans] = useState<Plan[]>([]);
-  const [guestPlans, setGuestPlans] = useState<Plan[]>(() => listGuestPlans(deviceStore));
+  // Every trip on this device, each tagged with the name (or Google account) that saved it.
+  const [deviceTripsAll, setDeviceTripsAll] = useState(() => listAllGuestTrips(deviceStore));
+  // The last open trip of each person on this device. Plans from older builds are dropped on load.
+  const [lastTrips, setLastTrips] = useState<Record<string, Plan>>(() => loadLastTrips(deviceStore));
   // A Google account wins over a guest name on the same device.
   const account: Account = user ? { kind: "google", name: user.name } : guest ? { kind: "guest", name: guest.name } : null;
-  const savedPlans = user ? cloudPlans : guest ? guestPlans : [];
+  const owner = user ? googleOwner(user.uid) : guest ? guestOwner(guest.name) : undefined;
+  const ownerRef = useRef(owner);
+  ownerRef.current = owner;
+  // Only the current person's trips: a different guest name sees none of these.
+  const guestPlans = useMemo(
+    () => (owner && !user ? deviceTripsAll.filter((t) => t.owner === owner).map((t) => t.plan) : []),
+    [deviceTripsAll, owner, user],
+  );
+  const savedPlans = user ? cloudPlans : guestPlans;
+  const plan = owner ? lastTrips[owner] : undefined;
+  /** Set (or clear) the current person's open plan. */
+  const setPlanState = useCallback((v: Plan | undefined | ((p: Plan | undefined) => Plan | undefined)) => {
+    setLastTrips((m) => {
+      const who = ownerRef.current;
+      if (!who) return m;
+      const next = typeof v === "function" ? v(m[who]) : v;
+      if (next === m[who]) return m;
+      const { [who]: _old, ...rest } = m;
+      return next ? { ...rest, [who]: next } : rest;
+    });
+  }, []);
   const [savedIds, setSavedIds] = useState<string[]>(() => load("dp.savedIds", []));
   const [toast, setToast] = useState<string>();
   const afterSignIn = useRef<(() => void) | undefined>(undefined);
 
   useEffect(() => { applyTheme(theme); }, [theme]);
   useEffect(() => { persist("dp.input", input); }, [input]);
-  useEffect(() => { persist("dp.plan", plan); }, [plan]);
+  useEffect(() => { persist(LAST_TRIPS_KEY, lastTrips); }, [lastTrips]);
   useEffect(() => { persist("dp.savedIds", savedIds); }, [savedIds]);
 
   // Screens that need a plan fall back to setup.
@@ -207,7 +233,9 @@ function useAppState() {
 
   /** Guests save on this device only. */
   const doGuestSave = useCallback((p: Plan) => {
-    setGuestPlans(saveGuestPlan(deviceStore, p));
+    if (!ownerRef.current) return;
+    saveGuestPlan(deviceStore, ownerRef.current, p);
+    setDeviceTripsAll(listAllGuestTrips(deviceStore));
     setSavedIds((ids) => (ids.includes(p.id) ? ids : [...ids, p.id]));
     setToast("Plan saved on this device.");
   }, []);
@@ -231,23 +259,24 @@ function useAppState() {
       return (e as Error).message;
     }
     setGuest(g);
-    setGuestPlans(listGuestPlans(deviceStore));
+    const who = guestOwner(g.name);
     const cont = afterSignIn.current;
     afterSignIn.current = undefined;
     if (!guest || guest.name !== g.name) setToast(`${greeting(g.name)}. Your name stays on this device.`);
     if (cont) cont();
     // Trips already on this device: go Home. A true first visit goes straight to Setup.
-    else go(plan || listGuestPlans(deviceStore).length ? "home" : "setup");
+    // This name's own trips only: another name's trips never send them Home.
+    else go(lastTrips[who] || deviceTripsAll.some((t) => t.owner === who) ? "home" : "setup");
     return undefined;
-  }, [guest, plan, go]);
+  }, [guest, lastTrips, deviceTripsAll, go]);
 
   const onSignedIn = useCallback((u: AppUser) => {
     setUser(u);
     const cont = afterSignIn.current;
     afterSignIn.current = undefined;
     if (cont) cont();
-    else go(plan ? "home" : "setup");
-  }, [plan, go]);
+    else go(lastTrips[googleOwner(u.uid)] ? "home" : "setup");
+  }, [lastTrips, go]);
 
   /** Welcome's "Continue last trip". Without an account, it opens once Google or a guest name is chosen. */
   const continueLastTrip = useCallback((): boolean => {
@@ -284,18 +313,24 @@ function useAppState() {
     go("plan");
   }, [go]);
 
-  /** Delete one saved trip (device or account). If it is the open plan, that is cleared too. */
+  /**
+   * Delete one saved trip.
+   * Google: deletes it from the account in Firestore (users/{uid}/plans/{id}), so it is gone on every
+   * device, and removes it from this device's last trip if it was open here.
+   * Guest: deletes it from this device. Other names' trips are never touched.
+   */
   const deleteTrip = useCallback(async (p: Plan) => {
     try {
       if (user) {
         await fbDelete(user.uid, p.id);
         setCloudPlans((list) => list.filter((x) => x.id !== p.id));
-      } else {
-        setGuestPlans(deleteGuestPlan(deviceStore, p.id));
+      } else if (ownerRef.current) {
+        deleteGuestPlan(deviceStore, ownerRef.current, p.id);
+        setDeviceTripsAll(listAllGuestTrips(deviceStore));
       }
       setSavedIds((ids) => ids.filter((id) => id !== p.id));
       setPlanState((cur) => (cur?.id === p.id ? undefined : cur));
-      setToast(`Deleted your ${p.placeLabel} trip.`);
+      setToast(user ? `Deleted your ${p.placeLabel} trip from your account.` : `Deleted your ${p.placeLabel} trip from this device.`);
     } catch (e) {
       setToast(`Couldn't delete: ${(e as Error).message}`);
     }
@@ -315,19 +350,23 @@ function useAppState() {
         return;
       }
     }
-    setUser(null);
-    clearGuest(deviceStore, deleteTrips);
-    setGuest(null);
-    if (deleteTrips) {
-      setGuestPlans([]);
-      setPlanState(undefined);
-      setSavedIds([]);
+    const who = ownerRef.current;
+    if (deleteTrips && who) {
+      // Only this person's trips on this device. Other names' trips, and a Google account's plans, stay.
+      const ids = new Set([...guestPlans.map((p) => p.id), ...(plan ? [plan.id] : [])]);
+      deleteTripsFor(deviceStore, who);
+      setDeviceTripsAll(listAllGuestTrips(deviceStore));
+      setLastTrips(loadLastTrips(deviceStore));
+      setSavedIds((list) => list.filter((id) => !ids.has(id)));
     }
+    setUser(null);
+    clearGuest(deviceStore);
+    setGuest(null);
     setToast(deleteTrips ? "Signed out. Trips on this device were deleted." : "Signed out. Trips on this device were kept.");
-  }, [user]);
+  }, [user, guestPlans, plan]);
 
-  /** Trips on this device that sign-out could delete. */
-  const deviceTrips = (guest && !user ? guestPlans.length : 0) + (plan && !(guest && !user && guestPlans.some((p) => p.id === plan.id)) ? 1 : 0);
+  /** This person's trips on this device, which sign-out asks about. */
+  const deviceTrips = guestPlans.length + (plan && !guestPlans.some((p) => p.id === plan.id) ? 1 : 0);
 
   return {
     theme, cycleTheme, input, setInput, plan, updatePlan, screen, go, day, setDay, stopIdx, setStopIdx,

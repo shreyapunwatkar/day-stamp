@@ -21,7 +21,13 @@ export function LastTripCard({ onOpen }: { onOpen: () => void }) {
 }
 
 /** Saved trips. With onDelete, each row gets a Delete button that asks once before deleting. */
-export function TripList({ trips, onDelete, empty }: { trips: Plan[]; onDelete?: (p: Plan) => void; empty: string }) {
+export function TripList({ trips, onDelete, empty, scope = "device" }: {
+  trips: Plan[];
+  onDelete?: (p: Plan) => void;
+  empty: string;
+  /** Where Delete removes the trip from: this device (guest) or the Google account. */
+  scope?: "device" | "account";
+}) {
   const { openSaved } = useApp();
   const [confirm, setConfirm] = useState<string>();
   if (!trips.length) return <p className="small muted trips-empty">{empty}</p>;
@@ -31,7 +37,11 @@ export function TripList({ trips, onDelete, empty }: { trips: Plan[]; onDelete?:
         <li key={p.id} className="glass trip-row">
           {confirm === p.id ? (
             <div className="trip-confirm" role="group" aria-label={`Delete your ${p.placeLabel} trip?`}>
-              <span className="small">Delete your {p.placeLabel} trip? This can't be undone.</span>
+              <span className="small">
+                {scope === "account"
+                  ? `Delete your ${p.placeLabel} trip from your Google account? It will be gone on all your devices. This can't be undone.`
+                  : `Delete your ${p.placeLabel} trip from this device? This can't be undone.`}
+              </span>
               <span className="trip-actions">
                 <button type="button" className="pill small" onClick={() => setConfirm(undefined)}>Keep</button>
                 <button type="button" className="pill small danger" onClick={() => { setConfirm(undefined); onDelete?.(p); }}>Delete</button>

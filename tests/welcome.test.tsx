@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import App from "../src/App";
-import { GUEST_KEY, GUEST_PLANS_KEY } from "../src/lib/guest";
+import { GUEST_KEY, GUEST_TRIPS_KEY, LAST_TRIPS_KEY, guestOwner } from "../src/lib/guest";
 import { buildPlan } from "../src/lib/planner";
 import { findSampleCity } from "../src/data/sample";
 import type { Plan } from "../src/lib/types";
@@ -19,6 +19,14 @@ const makePlan = (place: "Goa" | "Jaipur", days = 1): Plan => {
 const setGuest = (name = "Shreya") => localStorage.setItem(GUEST_KEY, JSON.stringify({ name }));
 const store = (k: string, v: unknown) => localStorage.setItem(k, JSON.stringify(v));
 const read = (k: string) => JSON.parse(localStorage.getItem(k) ?? "null");
+/** Trips saved on this device under a guest name. */
+const tripsFor = (name: string, plans: Plan[]) =>
+  store(GUEST_TRIPS_KEY, [...(read(GUEST_TRIPS_KEY) ?? []), ...plans.map((plan) => ({ owner: guestOwner(name), plan }))]);
+const savedFor = (name: string): Plan[] =>
+  (read(GUEST_TRIPS_KEY) ?? []).filter((t: { owner: string }) => t.owner === guestOwner(name)).map((t: { plan: Plan }) => t.plan);
+/** The last open trip of a guest name on this device. */
+const lastFor = (name: string, plan: Plan) => store(LAST_TRIPS_KEY, { ...(read(LAST_TRIPS_KEY) ?? {}), [guestOwner(name)]: plan });
+const lastOf = (name: string): Plan | undefined => (read(LAST_TRIPS_KEY) ?? {})[guestOwner(name)];
 
 beforeEach(() => {
   localStorage.clear();
@@ -66,7 +74,7 @@ describe("first visit", () => {
 describe("returning user: home", () => {
   it("a saved guest name opens Home, not Welcome or the last plan", () => {
     setGuest();
-    store("dp.plan", makePlan("Goa"));
+    lastFor("Shreya", makePlan("Goa"));
     location.hash = "#plan";
     render(<App />);
     expect(screen.getByRole("heading", { name: /welcome back, shreya/i })).toBeTruthy();
@@ -80,7 +88,7 @@ describe("returning user: home", () => {
     render(<App />);
     expect(screen.queryByRole("button", { name: /continue last trip/i })).toBeNull();
     cleanup();
-    store("dp.plan", makePlan("Goa"));
+    lastFor("Shreya", makePlan("Goa"));
     render(<App />);
     const card = screen.getByRole("button", { name: /continue last trip/i });
     expect(card.textContent).toMatch(/Goa.*1 day · Couple/);
@@ -92,7 +100,7 @@ describe("returning user: home", () => {
     setGuest();
     const goa = makePlan("Goa");
     const jaipur = makePlan("Jaipur", 2);
-    store(GUEST_PLANS_KEY, [jaipur, goa]);
+    tripsFor("Shreya", [jaipur, goa]);
     render(<App />);
     const list = screen.getByRole("heading", { name: /past trips/i }).parentElement!;
     const rows = within(list).getAllByRole("listitem");
@@ -111,11 +119,11 @@ describe("returning user: home", () => {
   it("a guest saves a plan on this device, and it shows in Past trips", async () => {
     setGuest();
     const p = makePlan("Goa");
-    store("dp.plan", p);
+    lastFor("Shreya", p);
     render(<App />);
     await userEvent.click(screen.getByRole("button", { name: /continue last trip/i }));
     await userEvent.click(await screen.findByRole("button", { name: /save plan/i }));
-    expect(read(GUEST_PLANS_KEY).map((x: Plan) => x.id)).toEqual([p.id]);
+    expect(savedFor("Shreya").map((x: Plan) => x.id)).toEqual([p.id]);
     expect(within(document.querySelector(".postcard") as HTMLElement).getByRole("button", { name: /saved/i })).toBeTruthy();
     history.back();
     cleanup();
@@ -126,14 +134,14 @@ describe("returning user: home", () => {
   it("← New trip clears the current plan but keeps saved trips", async () => {
     setGuest();
     const p = makePlan("Goa");
-    store("dp.plan", p);
-    store(GUEST_PLANS_KEY, [p]);
+    lastFor("Shreya", p);
+    tripsFor("Shreya", [p]);
     render(<App />);
     await userEvent.click(screen.getByRole("button", { name: /continue last trip/i }));
     await userEvent.click(await screen.findByRole("button", { name: /new trip/i }));
     expect(await screen.findByLabelText(/type a place/i)).toBeTruthy();
-    expect(localStorage.getItem("dp.plan")).toBeNull();
-    expect(read(GUEST_PLANS_KEY)).toHaveLength(1);
+    expect(lastOf("Shreya")).toBeUndefined();
+    expect(savedFor("Shreya")).toHaveLength(1);
     cleanup();
     render(<App />);
     expect(screen.queryByRole("button", { name: /continue last trip/i })).toBeNull();
@@ -150,7 +158,7 @@ describe("profile", () => {
 
   it("shows the name, past trips with Open and Delete, and Sign out", async () => {
     setGuest();
-    store(GUEST_PLANS_KEY, [makePlan("Goa")]);
+    tripsFor("Shreya", [makePlan("Goa")]);
     const card = await openProfile();
     expect(within(card).getByRole("heading").textContent).toBe("Shreya");
     expect(card.textContent).toMatch(/guest on this device/i);
@@ -162,7 +170,7 @@ describe("profile", () => {
 
   it("Open opens the trip", async () => {
     setGuest();
-    store(GUEST_PLANS_KEY, [makePlan("Jaipur", 2)]);
+    tripsFor("Shreya", [makePlan("Jaipur", 2)]);
     await openProfile();
     await userEvent.click(screen.getByRole("button", { name: "Open Jaipur" }));
     expect(await screen.findByRole("heading", { name: /postcard from jaipur/i })).toBeTruthy();
@@ -172,17 +180,17 @@ describe("profile", () => {
     setGuest();
     const goa = makePlan("Goa");
     const jaipur = makePlan("Jaipur");
-    store(GUEST_PLANS_KEY, [goa, jaipur]);
-    store("dp.plan", goa);
+    tripsFor("Shreya", [goa, jaipur]);
+    lastFor("Shreya", goa);
     await openProfile();
     await userEvent.click(screen.getByRole("button", { name: "Delete Goa" }));
     const ask = screen.getByRole("group", { name: /delete your goa trip/i });
     await userEvent.click(within(ask).getByRole("button", { name: "Keep" }));
-    expect(read(GUEST_PLANS_KEY)).toHaveLength(2);
+    expect(savedFor("Shreya")).toHaveLength(2);
     await userEvent.click(screen.getByRole("button", { name: "Delete Goa" }));
     await userEvent.click(within(screen.getByRole("group", { name: /delete your goa trip/i })).getByRole("button", { name: "Delete" }));
-    expect(read(GUEST_PLANS_KEY).map((p: Plan) => p.id)).toEqual([jaipur.id]);
-    expect(localStorage.getItem("dp.plan")).toBeNull();
+    expect(savedFor("Shreya").map((p: Plan) => p.id)).toEqual([jaipur.id]);
+    expect(lastOf("Shreya")).toBeUndefined();
     expect(screen.queryByRole("button", { name: "Open Goa" })).toBeNull();
   });
 
@@ -198,8 +206,8 @@ describe("profile", () => {
   it("Sign out asks before deleting trips: Cancel does nothing, Keep keeps them", async () => {
     setGuest();
     const p = makePlan("Goa");
-    store(GUEST_PLANS_KEY, [p]);
-    store("dp.plan", makePlan("Jaipur"));
+    tripsFor("Shreya", [p]);
+    lastFor("Shreya", makePlan("Jaipur"));
     await openProfile();
     await userEvent.click(screen.getByRole("button", { name: /^sign out$/i }));
     const dialog = screen.getByRole("alertdialog", { name: /sign out/i });
@@ -210,32 +218,84 @@ describe("profile", () => {
     await userEvent.click(screen.getByRole("button", { name: /^sign out$/i }));
     await userEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: /keep trips/i }));
     expect(localStorage.getItem(GUEST_KEY)).toBeNull();
-    expect(read(GUEST_PLANS_KEY)).toHaveLength(1);
-    expect(localStorage.getItem("dp.plan")).not.toBeNull();
+    expect(savedFor("Shreya")).toHaveLength(1);
+    expect(lastOf("Shreya")).toBeTruthy();
     expect(await screen.findByRole("button", { name: /continue as guest/i })).toBeTruthy();
   });
 
   it("Sign out and delete trips removes the name, saved trips and the last trip", async () => {
     setGuest();
-    store(GUEST_PLANS_KEY, [makePlan("Goa")]);
-    store("dp.plan", makePlan("Jaipur"));
+    tripsFor("Shreya", [makePlan("Goa")]);
+    lastFor("Shreya", makePlan("Jaipur"));
     await openProfile();
     await userEvent.click(screen.getByRole("button", { name: /^sign out$/i }));
     await userEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: /delete trips/i }));
     expect(localStorage.getItem(GUEST_KEY)).toBeNull();
-    expect(localStorage.getItem(GUEST_PLANS_KEY)).toBeNull();
-    expect(localStorage.getItem("dp.plan")).toBeNull();
+    expect(savedFor("Shreya")).toEqual([]);
+    expect(lastOf("Shreya")).toBeUndefined();
     // Next visit is a first visit again.
     cleanup();
     render(<App />);
     expect(screen.getByRole("button", { name: /continue as guest/i })).toBeTruthy();
   });
 
-  it("a returning guest who kept trips goes to Home after entering a name again", async () => {
-    store(GUEST_PLANS_KEY, [makePlan("Goa")]);
+  it("the same name gets their kept trips back; a different name sees none of them", async () => {
+    tripsFor("Shreya", [makePlan("Goa")]);
+    lastFor("Shreya", makePlan("Jaipur"));
     render(<App />);
     await userEvent.type(screen.getByLabelText(/your name/i), "Asha");
     await userEvent.click(screen.getByRole("button", { name: /continue as guest/i }));
-    expect(await screen.findByRole("heading", { name: /welcome back, asha/i })).toBeTruthy();
+    // Asha has no trips: straight to Setup, and Home shows nothing of Shreya's.
+    expect(await screen.findByLabelText(/type a place/i)).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: /home/i }));
+    expect(screen.getByRole("heading", { name: /welcome back, asha/i })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /continue last trip/i })).toBeNull();
+    expect(screen.queryByText(/Goa|Jaipur/)).toBeNull();
+    expect(screen.getByText(/no saved trips yet/i)).toBeTruthy();
+    // Sign Asha out (no trips, so no question) and come back as Shreya, in other letter case.
+    await userEvent.click(screen.getByRole("button", { name: /profile: asha/i }));
+    await userEvent.click(screen.getByRole("button", { name: /^sign out$/i }));
+    await userEvent.type(await screen.findByLabelText(/your name/i), "shreya");
+    await userEvent.click(screen.getByRole("button", { name: /continue as guest/i }));
+    expect(await screen.findByRole("heading", { name: /welcome back, shreya/i })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /continue last trip/i }).textContent).toMatch(/Jaipur/);
+    expect(screen.getByRole("listitem").textContent).toMatch(/Goa/);
+  });
+
+  it("a trip Asha makes and saves is hers only, and Shreya's trips are untouched", async () => {
+    tripsFor("Shreya", [makePlan("Goa")]);
+    setGuest("Asha");
+    const p = makePlan("Jaipur");
+    lastFor("Asha", p);
+    render(<App />);
+    await userEvent.click(screen.getByRole("button", { name: /continue last trip/i }));
+    await userEvent.click(await screen.findByRole("button", { name: /save plan/i }));
+    expect(savedFor("Asha").map((x) => x.id)).toEqual([p.id]);
+    expect(savedFor("Shreya").map((x) => x.placeLabel)).toEqual(["Goa"]);
+  });
+
+  it("signing out and deleting trips removes only that name's trips", async () => {
+    tripsFor("Asha", [makePlan("Jaipur")]);
+    lastFor("Asha", makePlan("Goa"));
+    setGuest("Shreya");
+    tripsFor("Shreya", [makePlan("Goa")]);
+    render(<App />);
+    await userEvent.click(screen.getByRole("button", { name: /profile: shreya/i }));
+    await userEvent.click(screen.getByRole("button", { name: /^sign out$/i }));
+    expect(screen.getByRole("alertdialog").textContent).toMatch(/1 trip is saved on this device/);
+    await userEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: /delete trips/i }));
+    expect(savedFor("Shreya")).toEqual([]);
+    expect(savedFor("Asha")).toHaveLength(1);
+    expect(lastOf("Asha")).toBeTruthy();
+  });
+
+  it("guest Profile says Delete is for this device only", async () => {
+    setGuest();
+    tripsFor("Shreya", [makePlan("Goa")]);
+    render(<App />);
+    await userEvent.click(screen.getByRole("button", { name: /profile: shreya/i }));
+    expect(screen.getByTestId("delete-note").textContent).toMatch(/removes a trip from this device only/i);
+    await userEvent.click(screen.getByRole("button", { name: "Delete Goa" }));
+    expect(screen.getByRole("group", { name: /delete your goa trip/i }).textContent).toMatch(/from this device\?/);
   });
 });
