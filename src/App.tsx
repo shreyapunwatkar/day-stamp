@@ -5,6 +5,8 @@ import { PlanScreen } from "./screens/PlanScreen";
 import { CheckIn } from "./screens/CheckIn";
 import { Nearby } from "./screens/Nearby";
 import { Welcome } from "./screens/Welcome";
+import { Home } from "./screens/Home";
+import { Profile } from "./screens/Profile";
 import { ChangeSheet } from "./screens/ChangeSheet";
 
 function Screens() {
@@ -14,6 +16,8 @@ function Screens() {
     <>
       <div className="bg" aria-hidden />
       {screen === "welcome" && <Welcome />}
+      {screen === "home" && <Home />}
+      {screen === "profile" && <Profile />}
       {screen === "setup" && <Setup />}
       {screen === "generating" && <Generating />}
       {screen === "plan" && plan && <PlanScreen />}

@@ -3,7 +3,6 @@ import { useApp } from "../store";
 import { authConfigured, signInGoogle } from "../lib/firebase";
 import { Stamp } from "../components/Stamps";
 import { ThemeButton } from "./Setup";
-import { normalizeParty, partyLabel } from "../lib/party";
 
 const GoogleLogo = () => (
   <svg className="g-logo" viewBox="0 0 48 48" aria-hidden>
@@ -16,16 +15,15 @@ const GoogleLogo = () => (
 
 /** First screen: Google sign-in on top, then a name-only guest option. */
 export function Welcome() {
-  const { onSignedIn, continueAsGuest, user, account, plan, continueLastTrip, go } = useApp();
+  const { onSignedIn, continueAsGuest, user, account, go } = useApp();
   // A returning guest finds their name already filled in.
   const [guestName, setGuestName] = useState(account?.kind === "guest" ? account.name : "");
-  const [waiting, setWaiting] = useState(false); // "Continue last trip" tapped before choosing an option
   const [guestError, setGuestError] = useState<string>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
 
   const google = async () => {
-    if (user) return go("setup"); // already signed in on this device
+    if (user) return go("home"); // already signed in on this device
     setBusy(true);
     setError(undefined);
     try {
@@ -53,29 +51,6 @@ export function Welcome() {
         Stops with times, rain options and a short-on-time version. Anything not yet checked carries a Verify tag.
       </p>
 
-      {plan && (
-        <section aria-label="Your last trip" style={{ marginBottom: 18 }}>
-          <button
-            type="button"
-            className="glass last-trip"
-            onClick={() => {
-              if (continueLastTrip()) return;
-              setWaiting(true);
-              document.getElementById("guest-name")?.focus();
-            }}
-          >
-            <span className="eyebrow">Your last trip</span>
-            <span className="serif lt-place">{plan.placeLabel}</span>
-            <span className="small muted">
-              {plan.days.length} day{plan.days.length === 1 ? "" : "s"} · {partyLabel(normalizeParty(plan.input.party))}
-            </span>
-            <span className="lt-cta">Continue last trip <span aria-hidden>→</span></span>
-          </button>
-          {waiting && (
-            <p className="notice" role="status">Continue with Google or as a guest, and your {plan.placeLabel} trip opens.</p>
-          )}
-        </section>
-      )}
 
       {!authConfigured && !user && (
         <p className="notice" role="status">Google sign-in isn't connected yet. You can continue as a guest.</p>

@@ -3,9 +3,9 @@ import { PLAN_VERSION, type Mood, type Plan, type SavedNearby, type TripInput } 
 import { applyTheme, loadTheme, nextTheme, type Theme } from "./lib/themes";
 import { generatePlan } from "./lib/generate";
 import { applyIntent, type Intent } from "./lib/edits";
-import { authConfigured, listPlans, savePlan as fbSave, signOut as fbSignOut, watchUser, type AppUser } from "./lib/firebase";
+import { authConfigured, deletePlan as fbDelete, listPlans, savePlan as fbSave, signOut as fbSignOut, watchUser, type AppUser } from "./lib/firebase";
 import { normalizeParty } from "./lib/party";
-import { clearGuest, greeting, listGuestPlans, loadGuest, saveGuest, saveGuestPlan, type Guest, type KeyValueStore } from "./lib/guest";
+import { clearGuest, deleteGuestPlan, greeting, listGuestPlans, loadGuest, saveGuest, saveGuestPlan, type Guest, type KeyValueStore } from "./lib/guest";
 
 /** localStorage, or a no-op store where the browser blocks it (e.g. some private modes). */
 const deviceStore: KeyValueStore = {
@@ -17,8 +17,8 @@ const deviceStore: KeyValueStore = {
 /** Who is using the app: a Google account, a guest (name on this device only), or nobody yet. */
 export type Account = { kind: "google"; name: string } | { kind: "guest"; name: string } | null;
 
-export type Screen = "welcome" | "setup" | "generating" | "plan" | "checkin" | "nearby";
-const SCREENS: Screen[] = ["welcome", "setup", "generating", "plan", "checkin", "nearby"];
+export type Screen = "welcome" | "home" | "profile" | "setup" | "generating" | "plan" | "checkin" | "nearby";
+const SCREENS: Screen[] = ["welcome", "home", "profile", "setup", "generating", "plan", "checkin", "nearby"];
 
 const DEFAULT_INPUT: TripInput = { place: "", days: 2, hours: 6, hotel: "", moods: ["slow-food"], party: { kind: "solo", people: 1 } };
 
@@ -57,7 +57,7 @@ function useAppState() {
     const p = load<Plan | undefined>("dp.plan", undefined);
     return p?.version === PLAN_VERSION ? p : undefined;
   });
-  // The app always opens on Welcome. The last plan stays saved and can be continued from there.
+  // First visit opens on Welcome; a returning user (Google or a saved guest name) opens on Home.
   const [screen, setScreenState] = useState<Screen>("welcome");
   const [day, setDay] = useState(0);
   const [stopIdx, setStopIdx] = useState(0);
@@ -93,9 +93,6 @@ function useAppState() {
     // Open at the top, not where the last visit was scrolled to.
     try { history.scrollRestoration = "manual"; } catch {}
     window.scrollTo({ top: 0 });
-    if (location.hash !== "#welcome") {
-      try { history.replaceState(null, "", "#welcome"); } catch {}
-    }
   }, []);
   useEffect(() => {
     const onPop = () => setScreenState(screenFromHash());
@@ -108,8 +105,17 @@ function useAppState() {
   }, []);
   // Welcome comes first: every other screen needs Google sign-in or a guest name.
   const hasAccount = !!(user || guest);
+  const opened = useRef(false);
   useEffect(() => {
     if (!authReady) return;
+    if (!opened.current) {
+      // Decide the opening screen once, as soon as we know who is here.
+      opened.current = true;
+      const first: Screen = hasAccount ? "home" : "welcome";
+      setScreenState(first);
+      try { history.replaceState(null, "", `#${first}`); } catch {}
+      return;
+    }
     if (!hasAccount && screen !== "welcome") {
       setScreenState("welcome");
       try { history.replaceState(null, "", "#welcome"); } catch {}
@@ -230,17 +236,18 @@ function useAppState() {
     afterSignIn.current = undefined;
     if (!guest || guest.name !== g.name) setToast(`${greeting(g.name)}. Your name stays on this device.`);
     if (cont) cont();
-    else go("setup");
+    // Trips already on this device: go Home. A true first visit goes straight to Setup.
+    else go(plan || listGuestPlans(deviceStore).length ? "home" : "setup");
     return undefined;
-  }, [guest, go]);
+  }, [guest, plan, go]);
 
   const onSignedIn = useCallback((u: AppUser) => {
     setUser(u);
     const cont = afterSignIn.current;
     afterSignIn.current = undefined;
     if (cont) cont();
-    else go("setup");
-  }, [go]);
+    else go(plan ? "home" : "setup");
+  }, [plan, go]);
 
   /** Welcome's "Continue last trip". Without an account, it opens once Google or a guest name is chosen. */
   const continueLastTrip = useCallback((): boolean => {
@@ -277,23 +284,55 @@ function useAppState() {
     go("plan");
   }, [go]);
 
-  const signOut = useCallback(async () => {
-    if (user) {
-      if (authConfigured) await fbSignOut();
-      setUser(null);
-      setToast("Signed out.");
-      return;
+  /** Delete one saved trip (device or account). If it is the open plan, that is cleared too. */
+  const deleteTrip = useCallback(async (p: Plan) => {
+    try {
+      if (user) {
+        await fbDelete(user.uid, p.id);
+        setCloudPlans((list) => list.filter((x) => x.id !== p.id));
+      } else {
+        setGuestPlans(deleteGuestPlan(deviceStore, p.id));
+      }
+      setSavedIds((ids) => ids.filter((id) => id !== p.id));
+      setPlanState((cur) => (cur?.id === p.id ? undefined : cur));
+      setToast(`Deleted your ${p.placeLabel} trip.`);
+    } catch (e) {
+      setToast(`Couldn't delete: ${(e as Error).message}`);
     }
-    // Guest: forget the name. Plans saved on this device stay for next time.
-    clearGuest(deviceStore);
-    setGuest(null);
-    setToast("Guest name removed from this device.");
   }, [user]);
+
+  /**
+   * Sign out. The guest name is always cleared. Trips on this device (saved guest plans and the
+   * last trip) are deleted only when deleteTrips is true, which the profile screen asks about first.
+   * Plans in a Google account stay in the account.
+   */
+  const signOut = useCallback(async ({ deleteTrips = false }: { deleteTrips?: boolean } = {}) => {
+    if (user && authConfigured) {
+      try {
+        await fbSignOut();
+      } catch (e) {
+        setToast(`Couldn't sign out: ${(e as Error).message}`);
+        return;
+      }
+    }
+    setUser(null);
+    clearGuest(deviceStore, deleteTrips);
+    setGuest(null);
+    if (deleteTrips) {
+      setGuestPlans([]);
+      setPlanState(undefined);
+      setSavedIds([]);
+    }
+    setToast(deleteTrips ? "Signed out. Trips on this device were deleted." : "Signed out. Trips on this device were kept.");
+  }, [user]);
+
+  /** Trips on this device that sign-out could delete. */
+  const deviceTrips = (guest && !user ? guestPlans.length : 0) + (plan && !(guest && !user && guestPlans.some((p) => p.id === plan.id)) ? 1 : 0);
 
   return {
     theme, cycleTheme, input, setInput, plan, updatePlan, screen, go, day, setDay, stopIdx, setStopIdx,
     sheet, setSheet, gen, startPlan, changeMoods, edit, toggleStamp, checkIn, toggleNearby,
-    user, account, savedPlans, continueLastTrip, newTrip, savedIds, savePlan, onSignedIn, continueAsGuest, openSaved, signOut, toast, setToast,
+    user, account, savedPlans, continueLastTrip, newTrip, deleteTrip, deviceTrips, savedIds, savePlan, onSignedIn, continueAsGuest, openSaved, signOut, toast, setToast,
     authReady, retry: () => run(input),
   };
 }

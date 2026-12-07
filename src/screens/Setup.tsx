@@ -12,6 +12,7 @@ function partyHint(p: Party): string | undefined {
   return parts.length ? parts.join(", and ") + "." : undefined;
 }
 import { Stamp } from "../components/Stamps";
+import { ProfileButton } from "../components/Trips";
 
 export function ThemeButton() {
   const { theme, cycleTheme } = useApp();
@@ -23,8 +24,7 @@ export function ThemeButton() {
 }
 
 export function Setup() {
-  const { input, setInput, startPlan, account, savedPlans, openSaved, go, signOut, setToast } = useApp();
-  const first = account ? greeting(account.name).replace(/^Hi /, "") : "";
+  const { input, setInput, startPlan, account, go, setToast } = useApp();
   const place = input.place.trim();
   const fill = ((input.hours - 2) / 10) * 100;
 
@@ -43,11 +43,15 @@ export function Setup() {
       <Stamp kind="sun" size="s2" style={{ top: 82, right: 16, zIndex: 2 }} />
 
       <header className="header" style={{ marginTop: 30, zIndex: 4 }}>
+        {/* Home and the profile replace the old "Your trips" list here. */}
         <span>
-          <span className="eyebrow">Day plan</span>
+          <button type="button" className="eyebrow home-link" onClick={() => go("home")}>← Home</button>
           {account && <span className="greet" data-testid="greeting">{greeting(account.name)}</span>}
         </span>
-        <ThemeButton />
+        <span className="header-actions">
+          <ThemeButton />
+          <ProfileButton />
+        </span>
       </header>
 
       <h1 className="display" style={{ margin: "18px 0 16px" }}>
@@ -140,31 +144,7 @@ export function Setup() {
           ))}
         </div>
 
-        <section style={{ marginTop: 80 }} className="saved-list">
-          {account ? (
-            <>
-              <div className="stat-row" style={{ margin: "0 2px 10px" }}>
-                <span className="eyebrow">Your trips{account.kind === "guest" ? " · this device" : ""}</span>
-                <button type="button" className="link-btn" onClick={() => void signOut()}>
-                  {account.kind === "guest" ? `Not ${first}?` : "Sign out"}
-                </button>
-              </div>
-              {savedPlans.length ? (
-                savedPlans.slice(0, 5).map((p) => (
-                  <button type="button" key={p.id} className="glass list-row" onClick={() => openSaved(p)}>
-                    <span className="name">
-                      {p.placeLabel}
-                      <small>{p.days.length} day{p.days.length > 1 ? "s" : ""} · {p.input.hours} h a day</small>
-                    </span>
-                    <span aria-hidden>→</span>
-                  </button>
-                ))
-              ) : (
-                <p className="small muted">No saved trips yet. Make a plan and tap Save.</p>
-              )}
-            </>
-          ) : null}
-        </section>
+        <div style={{ height: 96 }} aria-hidden />
         <div className="cta-wrap">
           <button className="cta" type="submit">
             <span>{place ? `Plan ${place.split(",")[0]}` : "Plan your trip"}</span>

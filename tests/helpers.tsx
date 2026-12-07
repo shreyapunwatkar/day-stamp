@@ -2,10 +2,10 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import App from "../src/App";
 
-/** The app always opens on Welcome. A stored guest name is pre-filled, so one tap reaches Setup. */
+/** A returning guest opens on Home; "Plan a new trip" reaches Setup. */
 export async function openAsGuest(name = "Test") {
   localStorage.setItem("dp.guest", JSON.stringify({ name }));
   render(<App />);
-  await userEvent.click(screen.getByRole("button", { name: /continue as guest/i }));
+  await userEvent.click(await screen.findByRole("button", { name: /plan a new trip/i }));
   await screen.findByLabelText(/type a place/i);
 }

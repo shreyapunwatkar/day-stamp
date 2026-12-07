@@ -86,3 +86,10 @@ export function saveGuestPlan(store: KeyValueStore, plan: Plan): Plan[] {
   store.setItem(GUEST_PLANS_KEY, JSON.stringify(list));
   return list;
 }
+
+/** Remove one plan saved on this device. */
+export function deleteGuestPlan(store: KeyValueStore, id: string): Plan[] {
+  const list = listGuestPlans(store).filter((p) => p.id !== id);
+  safe(() => store.setItem(GUEST_PLANS_KEY, JSON.stringify(list)), undefined);
+  return list;
+}
