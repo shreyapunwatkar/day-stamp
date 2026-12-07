@@ -26,8 +26,8 @@ export function Setup() {
     <main className="app has-tabs">
       {/* The one decorative element, top right, clear of the heading and the form. */}
       <Stamp kind="hills" size="s2" className="deco" style={{ top: 18, right: 14 }} />
-      <p className="eyebrow" style={{ marginTop: 34 }}>New trip</p>
-      <h1 className="display" style={{ margin: "34px 0 16px" }}>
+      <p className="eyebrow" style={{ marginTop: 0 }}>New trip</p>
+      <h1 className="display" style={{ margin: "16px 0 10px" }}>
         Where are <em>you going?</em>
       </h1>
 
@@ -99,8 +99,7 @@ export function Setup() {
           </p>
         )}
 
-        <div style={{ height: 84 }} aria-hidden />
-        <div className="cta-wrap above-tabs">
+        <div className="cta-wrap in-flow">
           <button className="cta" type="submit">
             <span>{place ? `Plan ${place.split(",")[0]}` : "Plan your trip"}</span>
             <span className="go" aria-hidden>→</span>
