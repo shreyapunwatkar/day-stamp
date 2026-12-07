@@ -9,7 +9,7 @@ import { guestOwner, LAST_TRIPS_KEY } from "../src/lib/guest";
 import App from "../src/App";
 import { render } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { openAsGuest } from "./helpers";
+import { openAsGuest, openLastTrip } from "./helpers";
 import type { TripInput } from "../src/lib/types";
 
 beforeEach(() => {
@@ -92,7 +92,7 @@ describe("Setup without Who's going?", () => {
     localStorage.setItem("dp.guest", JSON.stringify({ name: "Test" }));
     localStorage.setItem(LAST_TRIPS_KEY, JSON.stringify({ [guestOwner("Test")]: old }));
     render(<App />);
-    await userEvent.click(await screen.findByRole("button", { name: /continue last trip/i }));
+    await openLastTrip();
     await screen.findByRole("heading", { name: /postcard from goa/i });
     expect(document.querySelector(".ticket")).not.toBeNull();
     expect(document.body.textContent).not.toMatch(/Group:|Family:|table for 6|Friends|6 friends/);

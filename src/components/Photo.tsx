@@ -2,6 +2,8 @@ import { useId, useState, type ReactNode } from "react";
 import { photoUrl } from "../lib/api";
 import { SCENE_LABEL, type Scene } from "../lib/scene";
 import type { PlacePhotoRef } from "../lib/types";
+import { localPhotos } from "../data/photos";
+import { Stamp } from "./Stamps";
 
 // Board palette: pale sky, yellow sun, tan and olive land, two blues for water.
 const C = {
@@ -154,29 +156,46 @@ export function DrawnScene({ scene }: { scene: Scene }) {
   return <S />;
 }
 
+/** Google asks for "Google" plus the photo's author, linked when there is a link. */
+export function GoogleCredit({ photo, className = "credit" }: { photo: PlacePhotoRef; className?: string }) {
+  return (
+    <span className={className}>
+      Photo: Google
+      {photo.credit && (
+        <>
+          {" · "}
+          {photo.creditUri ? (
+            <a href={photo.creditUri} target="_blank" rel="noopener noreferrer">{photo.credit}</a>
+          ) : (
+            photo.credit
+          )}
+        </>
+      )}
+    </span>
+  );
+}
+
 /**
- * The postcard image: the Google Places photo with its attribution when there is one,
- * otherwise a drawn scene. If the photo fails to load, the drawing takes its place.
+ * The postcard image, in this order: a photo shipped with the app for this place,
+ * then the Google Places photo with its attribution, and the drawn scene only when there is no photo.
+ * If a photo fails to load, the next one takes its place.
  */
 export function PostcardImage({ photo, scene, place }: { photo?: PlacePhotoRef; scene: Scene; place: string }) {
-  const [failed, setFailed] = useState(false);
-  if (photo?.name && !failed) {
+  const local = localPhotos(place).postcard;
+  const [failed, setFailed] = useState<{ local?: boolean; google?: boolean }>({});
+  if (local && !failed.local) {
     return (
       <>
-        <img src={photoUrl(photo.name, 900)} alt={`Photo of ${place}`} onError={() => setFailed(true)} />
-        <span className="credit">
-          Photo: Google
-          {photo.credit && (
-            <>
-              {" · "}
-              {photo.creditUri ? (
-                <a href={photo.creditUri} target="_blank" rel="noopener noreferrer">{photo.credit}</a>
-              ) : (
-                photo.credit
-              )}
-            </>
-          )}
-        </span>
+        <img src={local.src} alt={local.alt} onError={() => setFailed((f) => ({ ...f, local: true }))} />
+        {local.credit && <span className="credit">{local.credit}</span>}
+      </>
+    );
+  }
+  if (photo?.name && !failed.google) {
+    return (
+      <>
+        <img src={photoUrl(photo.name, 900)} alt={`Photo of ${place}`} onError={() => setFailed((f) => ({ ...f, google: true }))} />
+        <GoogleCredit photo={photo} />
       </>
     );
   }
@@ -186,4 +205,28 @@ export function PostcardImage({ photo, scene, place }: { photo?: PlacePhotoRef; 
       <span className="credit drawn">Illustration</span>
     </>
   );
+}
+
+/**
+ * The stamp in the postcard's corner, only when the place has a stamp photo.
+ * (The drawn decorative stamp was taken off the Plan screen in an earlier cleanup, so none is added back.)
+ */
+export function PostcardStamp({ place }: { place: string }) {
+  const local = localPhotos(place).stamp;
+  const [failed, setFailed] = useState(false);
+  if (!local || failed) return null;
+  return <Stamp kind="sun" size="s4" className="postcard-stamp" photo={{ src: local.src, onError: () => setFailed(true) }} />;
+}
+
+/** A stop's stamp: its Google photo in a stamp frame, or the stop's letter when there is no photo. */
+export function StopStamp({ photo, letter }: { photo?: PlacePhotoRef; letter: string }) {
+  const [failed, setFailed] = useState(false);
+  if (photo?.name && !failed) {
+    return (
+      <div className="badge photo-stamp" aria-hidden>
+        <img src={photoUrl(photo.name, 160)} alt="" loading="lazy" onError={() => setFailed(true)} />
+      </div>
+    );
+  }
+  return <div className="badge" aria-hidden>{letter}</div>;
 }

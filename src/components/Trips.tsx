@@ -12,19 +12,6 @@ const label = (p: Plan) => (
   </span>
 );
 
-export function LastTripCard({ onOpen }: { onOpen: () => void }) {
-  const { plan } = useApp();
-  if (!plan) return null;
-  return (
-    <button type="button" className="glass last-trip" onClick={onOpen}>
-      <span className="eyebrow">Your last trip</span>
-      <span className="serif lt-place">{plan.placeLabel}</span>
-      <span className="small muted">{tripLine(plan)}</span>
-      <span className="lt-cta">Continue last trip <span aria-hidden>→</span></span>
-    </button>
-  );
-}
-
 /** Saved trips. With onDelete, each row gets a Delete button that asks once before deleting. */
 export function TripList({ trips, onDelete, empty, scope = "device" }: {
   trips: Plan[];

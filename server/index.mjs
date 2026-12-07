@@ -7,7 +7,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { buildCandidates } from "./candidates.mjs";
+import { buildCandidates, photoInfo } from "./candidates.mjs";
 
 const KEY = process.env.GOOGLE_MAPS_API_KEY?.trim();
 const PORT = Number(process.env.API_PORT || process.env.PORT || 8787);
@@ -133,14 +133,6 @@ async function geocode(q) {
   });
 }
 
-/** Photo reference plus the author attribution Google asks us to show with it. */
-function photoInfo(p) {
-  if (!p?.name) return undefined;
-  const a = p.authorAttributions?.[0];
-  const uri = typeof a?.uri === "string" && /^https:\/\//.test(a.uri) ? a.uri : undefined;
-  return { name: p.name, credit: a?.displayName || undefined, creditUri: uri };
-}
-
 // ---------- routes ----------
 app.get("/api/health", (_req, res) => res.json({ maps: !!KEY }));
 
@@ -244,16 +236,55 @@ app.get("/api/nearby", route(async (req) => {
   };
 }));
 
-// Photos: resolve the short-lived photo URL server-side, so the key stays here.
+// Photos: the server fetches the image with the key and serves the bytes from this domain,
+// so the browser never talks to Google with a key and never hotlinks a Google URL.
+// Images are cached on disk and in the browser for PHOTO_CACHE_HOURS (default 24).
+const PHOTO_TTL_MS = Number(process.env.PHOTO_CACHE_HOURS ?? 24) * 3600 * 1000;
+const PHOTO_WIDTHS = [160, 480, 900, 1200];
+const PHOTO_MAX_BYTES = 4 * 1024 * 1024;
+const photoMem = new Map(); // key -> { at, type, buf }
+
+async function photoBytes(name, w) {
+  const k = `img:${name}:${w}`;
+  const file = path.join(CACHE_DIR, createHash("sha1").update(k).digest("hex"));
+  const fresh = (at) => Date.now() - at < PHOTO_TTL_MS;
+  const hit = photoMem.get(k);
+  if (hit && fresh(hit.at)) return hit;
+  try {
+    const meta = JSON.parse(await readFile(file + ".json", "utf8"));
+    if (fresh(meta.at)) {
+      const entry = { ...meta, buf: await readFile(file + ".img") };
+      photoMem.set(k, entry);
+      return entry;
+    }
+  } catch {}
+  const r = await fetch(`https://places.googleapis.com/v1/${name}/media?maxWidthPx=${w}&key=${KEY}`, { redirect: "follow" });
+  const type = r.headers.get("content-type") || "";
+  if (!r.ok || !/^image\/(jpeg|png|webp)$/.test(type.split(";")[0])) throw new Unavailable("Photo not available.", 502, "upstream");
+  const buf = Buffer.from(await r.arrayBuffer());
+  if (buf.length > PHOTO_MAX_BYTES) throw new Unavailable("Photo too large.", 502, "upstream");
+  const entry = { at: Date.now(), type: type.split(";")[0], buf };
+  photoMem.set(k, entry);
+  if (photoMem.size > 300) photoMem.delete(photoMem.keys().next().value);
+  if (PHOTO_TTL_MS > 0) {
+    try {
+      await mkdir(CACHE_DIR, { recursive: true });
+      await writeFile(file + ".img", buf);
+      await writeFile(file + ".json", JSON.stringify({ at: entry.at, type: entry.type }));
+    } catch {}
+  }
+  return entry;
+}
+
 app.get("/api/photo", async (req, res) => {
   try {
+    if (!KEY) throw new Unavailable("Maps is not connected.", 404, "no_key");
     const name = String(req.query.name || "");
     if (!/^places\/[\w-]+\/photos\/[\w-]+$/.test(name)) throw new Unavailable("Bad photo name.", 400, "bad_request");
-    const w = Math.min(1200, Number(req.query.w) || 800);
-    const j = await cached(`photo:${name}:${w}`, () =>
-      google(`https://places.googleapis.com/v1/${name}/media?maxWidthPx=${w}&skipHttpRedirect=true&key=${KEY}`),
-    );
-    res.redirect(302, j.photoUri);
+    const asked = Number(req.query.w) || 900;
+    const w = PHOTO_WIDTHS.find((x) => x >= asked) ?? PHOTO_WIDTHS.at(-1);
+    const p = await photoBytes(name, w);
+    res.set("Content-Type", p.type).set("Cache-Control", `public, max-age=${Math.floor(PHOTO_TTL_MS / 1000)}`).send(p.buf);
   } catch (e) {
     res.status(e.status || 502).end();
   }

@@ -85,6 +85,14 @@ function factsFor(p, type, checkedOn) {
   return facts;
 }
 
+/** Photo reference plus the author attribution Google asks us to show with it. */
+export function photoInfo(p) {
+  if (!p?.name) return undefined;
+  const a = p.authorAttributions?.[0];
+  const uri = typeof a?.uri === "string" && /^https:\/\//.test(a.uri) ? a.uri : undefined;
+  return { name: p.name, credit: a?.displayName || undefined, creditUri: uri };
+}
+
 export async function buildCandidates({ place, center, moods, search }) {
   const groups = [QUERIES.base, ...moods.map((m) => QUERIES[m] ?? [])].flat();
   const checkedOn = new Date().toISOString().slice(0, 10);
@@ -123,8 +131,7 @@ export async function buildCandidates({ place, center, moods, search }) {
         why: whyFor(type, p, g, place),
         facts: factsFor(p, type, checkedOn),
         tags: types.slice(0, 12), // Google place types, used to pick a postcard scene
-        photoName: p.photos?.[0]?.name,
-        photoCredit: p.photos?.[0]?.authorAttributions?.[0]?.displayName,
+        photo: photoInfo(p.photos?.[0]), // shown on the stop's stamp, with its attribution
         origin: "google",
       });
     }

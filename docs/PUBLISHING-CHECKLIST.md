@@ -40,7 +40,10 @@ Nothing gets published until you confirm.
 - ⬜ **Enable the APIs:** Places API (New), Routes API, Geocoding API and Maps Static API.
 - ⬜ **Restrict the key** to those four APIs. Store it in Secret Manager.
 - ⬜ **Set daily quotas** on each API, plus a **budget alert** on the billing account.
-- ⬜ **Check Google's attribution rules** for Places content against the screens. Photo credits and "Map: Google" are shown today; confirm nothing else is required.
+- ✅ Place photos (postcard and each stop's stamp) come through the server, which fetches them with the key and caches the image bytes for `PHOTO_CACHE_HOURS` (default 24). The browser only ever loads `/api/photo` from your own domain, and without a key it gets nothing.
+- ⬜ **Check Google's attribution rules** for Places content against the screens. "Photo: Google" plus the photographer's name (linked when Google gives a link) is shown on the postcard and on each stop with a photo, and "Map: Google" on maps. Confirm nothing else is required.
+- ⬜ **Check Google's caching rules for photos.** The Maps Platform terms limit how long Places content may be stored. Set `PHOTO_CACHE_HOURS` to what the terms allow (0 keeps photos in memory only).
+- ⬜ **App photos.** Put the postcard and stamp photos in `public/photos/` and list them in `src/data/photos.ts`, with the photographer's credit and permission to use them.
 
 ## 4. Domain and hosting
 - ✅ The hosting plan and files are ready: `docs/HOSTING.md`, `firebase.json`, `Dockerfile`.

@@ -293,6 +293,7 @@ export function toStop(c: Candidate, o: StopOpts): Stop {
     fallback: makeFallback(c, o.pool, o.used),
     facts: c.facts,
     leg: o.leg,
+    photo: c.photo ?? (c.photoName ? { name: c.photoName, credit: c.photoCredit } : undefined),
   };
 }
 

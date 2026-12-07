@@ -31,11 +31,17 @@ const ART: Record<Kind, { bg: string; el: ReactElement }> = {
   },
 };
 
-export function Stamp({ kind, size = "s2", style, className = "" }: { kind: Kind; size?: "s1" | "s2" | "s3" | "s4"; style?: CSSProperties; className?: string }) {
+/** A drawn stamp, or a photo in the same stamp frame when one is given. */
+export function Stamp({ kind, size = "s2", style, className = "", photo }: {
+  kind: Kind; size?: "s1" | "s2" | "s3" | "s4"; style?: CSSProperties; className?: string;
+  photo?: { src: string; onError?: () => void };
+}) {
   const a = ART[kind];
   return (
     <div className={`stamp ${size} ${className}`} style={style} aria-hidden>
-      <div className="art" style={{ background: a.bg }}>{a.el}</div>
+      <div className="art" style={{ background: a.bg }}>
+        {photo ? <img src={photo.src} alt="" onError={photo.onError} /> : a.el}
+      </div>
     </div>
   );
 }

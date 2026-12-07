@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import App from "../src/App";
+import { openLastTrip } from "./helpers";
 import { buildPlan } from "../src/lib/planner";
 import { findSampleCity } from "../src/data/sample";
 import { GUEST_TRIPS_KEY, LAST_TRIPS_KEY, guestOwner } from "../src/lib/guest";
@@ -187,7 +188,7 @@ describe("something went wrong", () => {
     localStorage.setItem(LAST_TRIPS_KEY, JSON.stringify({ [guestOwner("Shreya")]: broken }));
     const spy = vi.spyOn(console, "error").mockImplementation(() => {});
     render(<App />);
-    await userEvent.click(screen.getByRole("button", { name: /continue last trip/i }));
+    await openLastTrip();
     const alert = await screen.findByRole("alert");
     expect(within(alert).getByRole("heading", { name: "Something went wrong" })).toBeTruthy();
     expect(within(alert).getByRole("button", { name: "Try again" })).toBeTruthy();

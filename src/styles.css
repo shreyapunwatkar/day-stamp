@@ -294,7 +294,10 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
     radial-gradient(circle at 50% 50%, var(--perf) 3.2px, transparent 3.8px) 0 0 / 16px 16px repeat-y,
     radial-gradient(circle at 50% 50%, var(--perf) 3.2px, transparent 3.8px) 100% 0 / 16px 16px repeat-y;
 }
-.postcard .photo { position: relative; height: 196px; border-radius: 3px; overflow: hidden; background: #cfe0ea; }
+/* 4:3, capped at about 40% of the screen height so the card never dominates. */
+.postcard .photo { position: relative; aspect-ratio: 4 / 3; max-height: 40dvh; width: 100%; border-radius: 3px; overflow: hidden; background: #cfe0ea; }
+.postcard .photo-top .postcard-stamp { position: relative; animation: none; flex: none; }
+.postcard-stamp .art img, .photo-stamp img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .postcard .photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .postcard .photo svg { width: 100%; height: 100%; display: block; }
 .postcard .photo .credit {
@@ -331,6 +334,9 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
   box-shadow: var(--shadow);
   backdrop-filter: blur(var(--blur)); -webkit-backdrop-filter: blur(var(--blur));
 }
+.ticket .badge.photo-stamp { padding: 3px; background: #fff; outline: 2px dotted #fff; outline-offset: 1px; box-shadow: 0 4px 10px rgba(30,30,60,.15); transform: rotate(3deg); overflow: hidden; }
+.ticket .stop-credit { margin: 6px 0 0; font-size: 11px; color: var(--ink-3); }
+.ticket .stop-credit a { color: inherit; text-decoration: underline; text-underline-offset: 2px; display: inline-flex; min-height: 44px; margin: -12px 0; align-items: center; }
 .ticket.stamped { outline: 2px solid var(--ok); outline-offset: -2px; }
 .ticket .top { display: flex; justify-content: space-between; gap: 10px; }
 .ticket .kind { color: var(--postcard-ink); }
@@ -466,10 +472,6 @@ details.facts-wrap summary { cursor: pointer; font-size: 12px; font-weight: 600;
 
 
 /* ---------- Welcome: last trip ---------- */
-.last-trip { display: grid; gap: 2px; width: 100%; text-align: left; padding: 16px 22px; border-radius: 26px; }
-.last-trip .lt-place { font-size: 25px; line-height: 1.1; }
-.last-trip .lt-cta { margin-top: 10px; font-weight: 600; font-size: 15px; display: flex; justify-content: space-between; }
-.last-trip:active { transform: scale(0.99); }
 
 /* ---------- Home, profile, trip lists ---------- */
 .header-actions { display: flex; align-items: center; gap: 8px; }
@@ -511,3 +513,4 @@ details.facts-wrap summary { cursor: pointer; font-size: 12px; font-weight: 600;
 .status p { margin: 0 8px 26px; font-size: 15px; }
 .brand { display: flex; align-items: center; gap: 12px; margin-bottom: 0; }
 .brand img { border-radius: 11px; box-shadow: 0 6px 16px rgba(20, 20, 50, 0.18); }
+.linkish.inline { display: inline-flex; align-items: center; min-height: 44px; margin: -12px 0; padding: 0 2px; font: inherit; font-weight: 600; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }

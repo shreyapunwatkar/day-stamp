@@ -29,7 +29,7 @@ With no keys, the app runs on the stored **Goa** and **Jaipur** samples. Any oth
 - `src/lib/edits.ts`: "Shorter lunch", "Indoors instead", "Less walking", "Why here?", swap, skip, start later and add food. Free text is matched by keyword rules (no AI).
 - `server/`: Express proxy for Google with caching. It returns `503 maps_unavailable` with a readable message when the key is missing, and the UI shows that message.
 - Firebase Auth (Google sign-in; no email or password fields) and Firestore. With Google, trips are private to the user and open on any device.
-- First visit opens on Welcome (Google on top, then a name-only guest option), then Setup. A returning user (signed in, or a guest name saved on this device) opens on Home: "Continue last trip" when there is one, "Plan a new trip" and Past trips. Every screen past Welcome needs an account or a guest name.
+- First visit opens on Welcome (Google on top, then a name-only guest option), then Setup. A returning user (signed in, or a guest name saved on this device) opens on Home, whose one job is "Plan a new trip". The last trip and past trips, with Open and Delete, are in Profile. Every screen past Welcome needs an account or a guest name.
 - Every planned trip is kept automatically (no Save button): for a guest under their name on this device (up to 60 per name), for Google in the account (saved shortly after each change, up to 100 listed). Past trips lists all of them; with none it says "No trips yet".
 - Home, Plan (with its check-in and nearby pages) and Profile share one bottom bar: Home, Plan, Profile. Plan opens the current trip, or Setup when there is none. Each screen has one primary button and at most one decorative stamp, kept clear of text and controls. Tap targets are at least 44 px and text meets WCAG AA contrast in all eight themes.
 - Trips on a device belong to whoever saved them: `guest:<name>` (letter case and extra spaces ignored) or `google:<uid>`. Trips (`dp.guestTrips`) and the last open trip (`dp.lastTrips`, one per person) are shown only to that name or account; a different name on the same device sees none of them. A name is not a password: anyone who types the same name on this device sees that name's trips. Trips saved before owners existed are given to the guest name saved on the device at upgrade time; with no name saved they are kept as unclaimed and shown to nobody.
@@ -55,6 +55,12 @@ Each mood is shown only where the place has that feature (`src/lib/moods.ts`):
 - A place with no data (no sample, Maps not connected) gets only Slow and food, Sights and Shopping.
 - A mood the place doesn't offer is dropped when the plan is built, so a Beach choice left over from Goa doesn't reach a Jaipur plan.
 - The older "Culture" mood is read as Forts and heritage.
+
+## Photos
+
+- **Postcard:** a photo shipped with the app for that place (`src/data/photos.ts`, files in `public/photos/`) comes first, then the Google Places photo, and the drawn illustration only when there is no photo.
+- **Stamps:** each stop's stamp shows the stop's Google photo, or the stop's letter when there is none. The postcard gets a corner stamp only when the place has a stamp photo.
+- **Google photos:** only with the Maps key. The server fetches the image with the key and serves the bytes from `/api/photo`, cached on disk and in the browser for `PHOTO_CACHE_HOURS` (default 24). The browser never calls Google or hotlinks a Google URL; without a key `/api/photo` answers 404. Every Google photo shows "Photo: Google" and the photographer, linked when Google gives a link.
 
 ## General plans
 

@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import App from "../src/App";
+import { openLastTrip } from "./helpers";
 import { buildPlan } from "../src/lib/planner";
 import { findSampleCity } from "../src/data/sample";
 import { LAST_TRIPS_KEY, guestOwner } from "../src/lib/guest";
@@ -97,7 +98,7 @@ describe("plan screen", () => {
   it("keeps the postcard, day tabs, stop cards, the two buttons and Verify tags, with nothing that repeats the header", async () => {
     localStorage.setItem(LAST_TRIPS_KEY, JSON.stringify({ [guestOwner("Shreya")]: goaPlan() }));
     render(<App />);
-    await userEvent.click(screen.getByRole("button", { name: /continue last trip/i }));
+    await openLastTrip();
     const postcard = (await screen.findByRole("heading", { name: /postcard from goa/i })).closest(".postcard") as HTMLElement;
     expect(within(postcard).getByRole("button", { name: /new trip/i })).toBeTruthy();
     expect(postcard.textContent).not.toMatch(/planned|Day 1 of|Save plan|Saved|GOA\s*20\d\d/);

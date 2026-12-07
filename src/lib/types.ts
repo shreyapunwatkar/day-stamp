@@ -58,7 +58,10 @@ export interface Candidate extends LatLng {
   why: string; // one-line reason it is worth it
   facts: Fact[];
   tags?: string[]; // Google place types (live data only)
-  photoName?: string; // Google Places photo resource name
+  photo?: PlacePhotoRef; // Google Places photo and its author (live data only)
+  /** @deprecated older saved data; read through stopPhoto(). */
+  photoName?: string;
+  /** @deprecated older saved data. */
   photoCredit?: string;
   origin: "sample" | "google" | "general";
 }
@@ -96,6 +99,7 @@ export interface Stop extends LatLng {
   facts: Fact[];
   leg?: Leg; // from the previous stop (or hotel)
   stamped?: boolean;
+  photo?: PlacePhotoRef; // Google Places photo (live data only)
 }
 
 export interface Day {

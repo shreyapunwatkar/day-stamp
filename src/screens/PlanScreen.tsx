@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import { useApp } from "../store";
 import { moodLabel, type Stop } from "../lib/types";
 import { dayTotals, fmtDuration, fmtTime } from "../lib/planner";
-import { PostcardImage } from "../components/Photo";
+import { GoogleCredit, PostcardImage, PostcardStamp, StopStamp } from "../components/Photo";
 import { sceneFor } from "../lib/scene";
 import { FactList, SummaryTag, legText } from "../components/Trust";
 import { NavBar } from "../components/NavBar";
@@ -19,7 +19,7 @@ function Ticket({ stop, n, sample, onStamp }: { stop: Stop; n: number; sample: b
           <div className="eyebrow kind">{stop.type} · Stop {n}</div>
           <h3 className="serif">{stop.name}</h3>
         </div>
-        <div className="badge" aria-hidden>{LETTER[stop.type]}</div>
+        <StopStamp photo={stop.photo} letter={LETTER[stop.type]} />
       </div>
       <div className="when">
         <span>{fmtTime(stop.start)}</span>
@@ -28,6 +28,7 @@ function Ticket({ stop, n, sample, onStamp }: { stop: Stop; n: number; sample: b
         {stop.area && <><span className="dot" />
         <span className="muted" style={{ fontWeight: 500 }}>{stop.area}</span></>}
       </div>
+      {stop.photo?.name && <p className="stop-credit"><GoogleCredit photo={stop.photo} className="" /></p>}
       <p className="reason">{stop.reason}</p>
       <div className="perf" />
       <p className="fallback">
@@ -85,6 +86,7 @@ export function PlanScreen() {
           <PostcardImage photo={plan.photo} scene={sceneFor(plan)} place={plan.placeLabel} />
           <div className="photo-top">
             <button className="pill small" onClick={newTrip}>← New trip</button>
+            <PostcardStamp place={plan.placeLabel} />
           </div>
         </div>
         <h1 className="serif">Postcard from {plan.placeLabel}</h1>
