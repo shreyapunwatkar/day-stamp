@@ -1,6 +1,6 @@
 # Day Plan
 
-A mobile-first web app (390 px wide) that plans city days for a traveller: setup → generating → postcard plan with ticket cards → check-in → nearby, plus a "Change the plan" sheet and Google sign-in.
+A mobile-first web app (390 px wide) that plans city days for a traveller: setup → generating → postcard plan with ticket cards → check-in → nearby, plus a "Change the plan" sheet, Google sign-in and a guest option.
 
 ## Run it
 
@@ -8,7 +8,7 @@ A mobile-first web app (390 px wide) that plans city days for a traveller: setup
 npm install
 cp .env.example .env     # add keys (optional, see below)
 npm run dev              # web on :5173, API on :8787
-npm test                 # planner, trust rules and edits
+npm test                 # planner, trust rules, edits and the guest path
 npm run build && npm start   # production: one server on :8787
 ```
 
@@ -28,7 +28,8 @@ With no keys, the app runs on the stored **Goa** and **Jaipur** samples. Other p
 - `src/lib/planner.ts`: deterministic planner. It scores places by mood, time of day and distance, puts lunch at 12:15–2:30 and dinner after 7, keeps each day within its hours, and never repeats a place across days. Every stop gets a reason, a start time, a duration, a rain fallback (nearest indoor alternative) and a short-time version.
 - `src/lib/edits.ts`: "Shorter lunch", "Indoors instead", "Less walking", "Why here?", swap, skip, start later and add food. Free text is matched by keyword rules (no AI).
 - `server/`: Express proxy for Google with caching. It returns `503 maps_unavailable` with a readable message when the key is missing, and the UI shows that message.
-- Firebase Auth (Google sign-in only in v1; no email or password fields) and Firestore. Sign-in is required before a plan is saved.
+- Firebase Auth (Google sign-in; no email or password fields) and Firestore. With Google, saved plans are private to the user and open on any device.
+- Guest mode (`src/lib/guest.ts`): a name only. The name and any plans saved as a guest stay in this browser's `localStorage` and are never sent anywhere. The greeting uses the first name ("Hi Shreya"). "Not <name>?" forgets the name and keeps the device's plans.
 
 ## Trust rules
 

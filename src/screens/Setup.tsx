@@ -3,6 +3,7 @@ import { useApp } from "../store";
 import { MOODS, type Mood } from "../lib/types";
 import { themeLabel } from "../lib/themes";
 import { reverseCity } from "../lib/api";
+import { greeting } from "../lib/guest";
 import { Stamp } from "../components/Stamps";
 
 export function ThemeButton() {
@@ -15,7 +16,8 @@ export function ThemeButton() {
 }
 
 export function Setup() {
-  const { input, setInput, startPlan, user, savedPlans, openSaved, go, signOut, setToast } = useApp();
+  const { input, setInput, startPlan, account, savedPlans, openSaved, go, signOut, setToast } = useApp();
+  const first = account ? greeting(account.name).replace(/^Hi /, "") : "";
   const [locating, setLocating] = useState(false);
   const place = input.place.trim();
   const fill = ((input.hours - 2) / 10) * 100;
@@ -51,14 +53,17 @@ export function Setup() {
       <Stamp kind="sun" size="s2" style={{ top: 82, right: 16, zIndex: 2 }} />
 
       <header className="header" style={{ marginTop: 30, zIndex: 4 }}>
-        <span className="eyebrow">
-          Day plan
-          {!user && (
-            <>
-              {" · "}
-              <button type="button" className="eyebrow" style={{ textDecoration: "underline", textUnderlineOffset: 3 }} onClick={() => go("signin")}>Sign in</button>
-            </>
-          )}
+        <span>
+          <span className="eyebrow">
+            Day plan
+            {!account && (
+              <>
+                {" · "}
+                <button type="button" className="eyebrow" style={{ textDecoration: "underline", textUnderlineOffset: 3 }} onClick={() => go("signin")}>Sign in</button>
+              </>
+            )}
+          </span>
+          {account && <span className="greet" data-testid="greeting">{greeting(account.name)}</span>}
         </span>
         <ThemeButton />
       </header>
@@ -144,11 +149,13 @@ export function Setup() {
         </div>
 
         <section style={{ marginTop: 80 }} className="saved-list">
-          {user ? (
+          {account ? (
             <>
               <div className="stat-row" style={{ margin: "0 2px 10px" }}>
-                <span className="eyebrow">Your trips</span>
-                <button type="button" className="link-btn" onClick={() => void signOut()}>Sign out {user.name}</button>
+                <span className="eyebrow">Your trips{account.kind === "guest" ? " · this device" : ""}</span>
+                <button type="button" className="link-btn" onClick={() => void signOut()}>
+                  {account.kind === "guest" ? `Not ${first}?` : "Sign out"}
+                </button>
               </div>
               {savedPlans.length ? (
                 savedPlans.slice(0, 5).map((p) => (

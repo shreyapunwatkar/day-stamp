@@ -13,7 +13,9 @@ const GoogleLogo = () => (
 );
 
 export function SignIn() {
-  const { onSignedIn, plan } = useApp();
+  const { onSignedIn, continueAsGuest, plan } = useApp();
+  const [guestName, setGuestName] = useState("");
+  const [guestError, setGuestError] = useState<string>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
 
@@ -42,8 +44,8 @@ export function SignIn() {
       </p>
 
       {!authConfigured && (
-        <p className="notice err" role="alert">
-          Accounts aren't connected yet, so sign-in and saving are unavailable. Your current plan stays on this device.
+        <p className="notice" role="status">
+          Google sign-in isn't connected yet. You can continue as a guest.
         </p>
       )}
 
@@ -53,7 +55,41 @@ export function SignIn() {
 
       {error && <p className="notice err" role="alert">{error}</p>}
 
-      <p className="small muted" style={{ marginTop: 16 }}>Sign-in uses your Google account. Plans you save are private to you.</p>
+      <div className="divider">or</div>
+
+      {/* Guest: a name only. No email, no password, and nothing leaves this device. */}
+      <form
+        aria-labelledby="guest-title"
+        onSubmit={(e) => {
+          e.preventDefault();
+          setGuestError(continueAsGuest(guestName));
+        }}
+      >
+        <h2 id="guest-title" className="sr-only">Continue as guest</h2>
+        <label className="glass field">
+          <span className="eyebrow">Your name</span>
+          <input
+            id="guest-name"
+            type="text"
+            value={guestName}
+            onChange={(e) => { setGuestName(e.target.value); setGuestError(undefined); }}
+            placeholder="What should we call you?"
+            autoComplete="given-name"
+            maxLength={60}
+            aria-invalid={!!guestError}
+            aria-describedby={guestError ? "guest-error" : "guest-note"}
+          />
+        </label>
+        {guestError && <p id="guest-error" className="notice err" role="alert">{guestError}</p>}
+        <button className="btn dark block" style={{ marginTop: 14, height: 60 }} type="submit">
+          Continue as guest
+        </button>
+        <p id="guest-note" className="small muted" style={{ marginTop: 12 }}>
+          Your name is saved on this device only. As a guest, plans you save stay on this device.
+        </p>
+      </form>
+
+      <p className="small muted" style={{ marginTop: 8 }}>With Google, plans you save are private to you and open on any device.</p>
     </main>
   );
 }

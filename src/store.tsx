@@ -4,6 +4,17 @@ import { applyTheme, loadTheme, nextTheme, type Theme } from "./lib/themes";
 import { generatePlan } from "./lib/generate";
 import { applyIntent, type Intent } from "./lib/edits";
 import { authConfigured, listPlans, savePlan as fbSave, signOut as fbSignOut, watchUser, type AppUser } from "./lib/firebase";
+import { clearGuest, greeting, listGuestPlans, loadGuest, saveGuest, saveGuestPlan, type Guest, type KeyValueStore } from "./lib/guest";
+
+/** localStorage, or a no-op store where the browser blocks it (e.g. some private modes). */
+const deviceStore: KeyValueStore = {
+  getItem: (k) => { try { return localStorage.getItem(k); } catch { return null; } },
+  setItem: (k, v) => { try { localStorage.setItem(k, v); } catch {} },
+  removeItem: (k) => { try { localStorage.removeItem(k); } catch {} },
+};
+
+/** Who is using the app: a Google account, a guest (name on this device only), or nobody yet. */
+export type Account = { kind: "google"; name: string } | { kind: "guest"; name: string } | null;
 
 export type Screen = "setup" | "generating" | "plan" | "checkin" | "nearby" | "signin";
 const SCREENS: Screen[] = ["setup", "generating", "plan", "checkin", "nearby", "signin"];
@@ -46,7 +57,12 @@ function useAppState() {
   const [sheet, setSheet] = useState(false);
   const [gen, setGen] = useState<GenState>({ step: 0, target: "" });
   const [user, setUser] = useState<AppUser | null>(null);
-  const [savedPlans, setSavedPlans] = useState<Plan[]>([]);
+  const [guest, setGuest] = useState<Guest | null>(() => loadGuest(deviceStore));
+  const [cloudPlans, setCloudPlans] = useState<Plan[]>([]);
+  const [guestPlans, setGuestPlans] = useState<Plan[]>(() => listGuestPlans(deviceStore));
+  // A Google account wins over a guest name on the same device.
+  const account: Account = user ? { kind: "google", name: user.name } : guest ? { kind: "guest", name: guest.name } : null;
+  const savedPlans = user ? cloudPlans : guest ? guestPlans : [];
   const [savedIds, setSavedIds] = useState<string[]>(() => load("dp.savedIds", []));
   const [toast, setToast] = useState<string>();
   const afterSignIn = useRef<(() => void) | undefined>(undefined);
@@ -81,8 +97,8 @@ function useAppState() {
 
   useEffect(() => watchUser((u) => {
     setUser(u);
-    if (u) listPlans(u.uid).then(setSavedPlans).catch(() => setSavedPlans([]));
-    else setSavedPlans([]);
+    if (u) listPlans(u.uid).then(setCloudPlans).catch(() => setCloudPlans([]));
+    else setCloudPlans([]);
   }), []);
 
   useEffect(() => {
@@ -150,20 +166,48 @@ function useAppState() {
     try {
       await fbSave(u.uid, p);
       setSavedIds((ids) => (ids.includes(p.id) ? ids : [...ids, p.id]));
-      setSavedPlans((list) => [p, ...list.filter((x) => x.id !== p.id)]);
+      setCloudPlans((list) => [p, ...list.filter((x) => x.id !== p.id)]);
       setToast("Plan saved to your account.");
     } catch (e) {
       setToast(`Couldn't save: ${(e as Error).message}`);
     }
   }, []);
 
-  /** Sign-in is required before a plan is saved. */
+  /** Guests save on this device only. */
+  const doGuestSave = useCallback((p: Plan) => {
+    setGuestPlans(saveGuestPlan(deviceStore, p));
+    setSavedIds((ids) => (ids.includes(p.id) ? ids : [...ids, p.id]));
+    setToast("Plan saved on this device.");
+  }, []);
+
+  /** Saving needs Google sign-in or a guest name first. */
   const savePlan = useCallback(() => {
     if (!plan) return;
     if (user) return void doSave(user, plan);
+    if (guest) return doGuestSave(plan);
     afterSignIn.current = () => go("plan");
     go("signin");
-  }, [plan, user, doSave, go]);
+  }, [plan, user, guest, doSave, doGuestSave, go]);
+
+  /** Name only, kept on this device. Returns an error message when the name can't be used. */
+  const continueAsGuest = useCallback((name: string): string | undefined => {
+    let g: Guest;
+    try {
+      g = saveGuest(deviceStore, name);
+    } catch (e) {
+      return (e as Error).message;
+    }
+    setGuest(g);
+    setGuestPlans(listGuestPlans(deviceStore));
+    const cont = afterSignIn.current;
+    afterSignIn.current = undefined;
+    setToast(`${greeting(g.name)}. Your name stays on this device.`);
+    if (plan && cont) {
+      doGuestSave(plan);
+      cont();
+    } else go("setup");
+    return undefined;
+  }, [plan, doGuestSave, go]);
 
   const onSignedIn = useCallback((u: AppUser) => {
     setUser(u);
@@ -184,15 +228,22 @@ function useAppState() {
   }, [go]);
 
   const signOut = useCallback(async () => {
-    if (authConfigured) await fbSignOut();
-    setUser(null);
-    setToast("Signed out.");
-  }, []);
+    if (user) {
+      if (authConfigured) await fbSignOut();
+      setUser(null);
+      setToast("Signed out.");
+      return;
+    }
+    // Guest: forget the name. Plans saved on this device stay for next time.
+    clearGuest(deviceStore);
+    setGuest(null);
+    setToast("Guest name removed from this device.");
+  }, [user]);
 
   return {
     theme, cycleTheme, input, setInput, plan, updatePlan, screen, go, day, setDay, stopIdx, setStopIdx,
     sheet, setSheet, gen, startPlan, changeMoods, edit, toggleStamp, checkIn, toggleNearby,
-    user, savedPlans, savedIds, savePlan, onSignedIn, openSaved, signOut, toast, setToast,
+    user, account, savedPlans, savedIds, savePlan, onSignedIn, continueAsGuest, openSaved, signOut, toast, setToast,
     retry: () => run(input),
   };
 }

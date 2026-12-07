@@ -49,7 +49,7 @@ function Ticket({ stop, n, sample, onStamp }: { stop: Stop; n: number; sample: b
 }
 
 export function PlanScreen() {
-  const { plan, day, setDay, stopIdx, setStopIdx, toggleStamp, go, setSheet, savePlan, savedIds, user } = useApp();
+  const { plan, day, setDay, stopIdx, setStopIdx, toggleStamp, go, setSheet, savePlan, savedIds, account } = useApp();
   const scroller = useRef<HTMLDivElement>(null);
 
   // Keep the visible card in sync with the stop the sheet edits.
@@ -74,7 +74,7 @@ export function PlanScreen() {
   const totals = dayTotals(d);
   const stamped = d.stops.filter((s) => s.stamped).length;
   const moods = plan.input.moods.map(moodLabel).join(", ") || "Any mood";
-  const saved = !!user && savedIds.includes(plan.id);
+  const saved = !!account && savedIds.includes(plan.id);
   const first = d.stops[0];
 
   return (
