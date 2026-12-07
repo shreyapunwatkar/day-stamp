@@ -1,16 +1,15 @@
 // @vitest-environment jsdom
 // Setup has no "From" start-city row, and plans never carry a start city.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
-import App from "../src/App";
+import { cleanup, screen } from "@testing-library/react";
 import { generatePlan } from "../src/lib/generate";
+import { openAsGuest } from "./helpers";
 import type { TripInput } from "../src/lib/types";
 
 beforeEach(() => {
   localStorage.clear();
   sessionStorage.clear();
   location.hash = "#setup";
-  localStorage.setItem("dp.guest", JSON.stringify({ name: "Test" })); // Setup needs an account or a guest name
   window.scrollTo = () => {};
   Element.prototype.scrollTo ??= function () {};
   window.matchMedia ??= ((q: string) => ({ matches: false, media: q, addEventListener() {}, removeEventListener() {} })) as never;
@@ -23,8 +22,8 @@ afterEach(() => {
 });
 
 describe("Setup without a start city", () => {
-  it("has no From field and no Use my city button", () => {
-    render(<App />);
+  it("has no From field and no Use my city button", async () => {
+    await openAsGuest();
     expect(screen.getByLabelText(/type a place/i)).toBeTruthy();
     expect(screen.queryByText(/^from$/i)).toBeNull();
     expect(screen.queryByLabelText(/starting from/i)).toBeNull();
@@ -35,9 +34,9 @@ describe("Setup without a start city", () => {
     expect(labels.some((l) => l.includes("from"))).toBe(false);
   });
 
-  it("drops a start city saved by an older version", () => {
+  it("drops a start city saved by an older version", async () => {
     localStorage.setItem("dp.input", JSON.stringify({ place: "Goa", from: "Mumbai", days: 1, hours: 6, hotel: "", moods: [] }));
-    render(<App />);
+    await openAsGuest();
     expect((screen.getByLabelText(/type a place/i) as HTMLInputElement).value).toBe("Goa");
     expect(JSON.parse(localStorage.getItem("dp.input")!)).not.toHaveProperty("from");
   });

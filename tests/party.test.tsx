@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 // "Who's going?": the Setup row and how the party changes stop choices.
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import App from "../src/App";
+import { openAsGuest } from "./helpers";
 import { buildPlan } from "../src/lib/planner";
 import { cleanInput } from "../src/lib/generate";
 import { isHeatHours, normalizeParty, partyLabel, type Party } from "../src/lib/party";
@@ -93,7 +93,6 @@ describe("party rules", () => {
 describe("Who's going? on Setup", () => {
   beforeEach(() => {
     localStorage.clear();
-    localStorage.setItem("dp.guest", JSON.stringify({ name: "Test" }));
     location.hash = "#setup";
     window.scrollTo = () => {};
     window.matchMedia ??= ((q: string) => ({ matches: false, media: q, addEventListener() {}, removeEventListener() {} })) as never;
@@ -101,7 +100,7 @@ describe("Who's going? on Setup", () => {
   afterEach(cleanup);
 
   it("offers Solo, Couple, Family and Friends plus a number of people, and stores nothing else", async () => {
-    render(<App />);
+    await openAsGuest();
     const group = screen.getByRole("group", { name: /who's going/i });
     const kinds = ["Solo", "Couple", "Family", "Friends"].map((n) => screen.getByRole("button", { name: n }));
     expect(kinds.every((b) => group.contains(b))).toBe(true);

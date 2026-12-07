@@ -56,7 +56,7 @@ function Ticket({ stop, n, sample, onStamp }: { stop: Stop; n: number; sample: b
 }
 
 export function PlanScreen() {
-  const { plan, day, setDay, stopIdx, setStopIdx, toggleStamp, go, setSheet, savePlan, savedIds, account } = useApp();
+  const { plan, day, setDay, stopIdx, setStopIdx, toggleStamp, go, setSheet, savePlan, savedIds, account, newTrip } = useApp();
   const scroller = useRef<HTMLDivElement>(null);
 
   // Keep the visible card in sync with the stop the sheet edits.
@@ -91,7 +91,7 @@ export function PlanScreen() {
         <div className="photo">
           <PostcardImage photo={plan.photo} scene={sceneFor(plan)} place={plan.placeLabel} />
           <div className="photo-top">
-            <button className="pill small" onClick={() => go("setup")}>← New trip</button>
+            <button className="pill small" onClick={newTrip}>← New trip</button>
             <span className="pill small">{fmtDuration(totals.minutes)} planned</span>
           </div>
         </div>

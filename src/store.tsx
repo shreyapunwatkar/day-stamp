@@ -57,7 +57,8 @@ function useAppState() {
     const p = load<Plan | undefined>("dp.plan", undefined);
     return p?.version === PLAN_VERSION ? p : undefined;
   });
-  const [screen, setScreenState] = useState<Screen>(screenFromHash);
+  // The app always opens on Welcome. The last plan stays saved and can be continued from there.
+  const [screen, setScreenState] = useState<Screen>("welcome");
   const [day, setDay] = useState(0);
   const [stopIdx, setStopIdx] = useState(0);
   const [sheet, setSheet] = useState(false);
@@ -89,6 +90,14 @@ function useAppState() {
     window.scrollTo({ top: 0 });
   }, []);
   useEffect(() => {
+    // Open at the top, not where the last visit was scrolled to.
+    try { history.scrollRestoration = "manual"; } catch {}
+    window.scrollTo({ top: 0 });
+    if (location.hash !== "#welcome") {
+      try { history.replaceState(null, "", "#welcome"); } catch {}
+    }
+  }, []);
+  useEffect(() => {
     const onPop = () => setScreenState(screenFromHash());
     window.addEventListener("popstate", onPop);
     window.addEventListener("hashchange", onPop);
@@ -104,9 +113,6 @@ function useAppState() {
     if (!hasAccount && screen !== "welcome") {
       setScreenState("welcome");
       try { history.replaceState(null, "", "#welcome"); } catch {}
-    } else if (hasAccount && screen === "welcome" && !afterSignIn.current) {
-      setScreenState("setup");
-      try { history.replaceState(null, "", "#setup"); } catch {}
     }
   }, [authReady, hasAccount, screen]);
   useEffect(() => {
@@ -205,6 +211,7 @@ function useAppState() {
     if (!plan) return;
     if (user) return void doSave(user, plan);
     if (guest) return doGuestSave(plan);
+    // Not reachable in normal use (every screen past Welcome needs an account), kept as a safe fallback.
     afterSignIn.current = () => go("plan");
     go("welcome");
   }, [plan, user, guest, doSave, doGuestSave, go]);
@@ -221,23 +228,46 @@ function useAppState() {
     setGuestPlans(listGuestPlans(deviceStore));
     const cont = afterSignIn.current;
     afterSignIn.current = undefined;
-    setToast(`${greeting(g.name)}. Your name stays on this device.`);
-    if (plan && cont) {
-      doGuestSave(plan);
-      cont();
-    } else go("setup");
+    if (!guest || guest.name !== g.name) setToast(`${greeting(g.name)}. Your name stays on this device.`);
+    if (cont) cont();
+    else go("setup");
     return undefined;
-  }, [plan, doGuestSave, go]);
+  }, [guest, go]);
 
   const onSignedIn = useCallback((u: AppUser) => {
     setUser(u);
     const cont = afterSignIn.current;
     afterSignIn.current = undefined;
-    if (plan && cont) {
-      void doSave(u, plan);
-      cont();
-    } else go("setup");
-  }, [plan, doSave, go]);
+    if (cont) cont();
+    else go("setup");
+  }, [go]);
+
+  /** Welcome's "Continue last trip". Without an account, it opens once Google or a guest name is chosen. */
+  const continueLastTrip = useCallback((): boolean => {
+    if (!plan) return false;
+    const open = () => {
+      setDay(0);
+      setStopIdx(0);
+      go("plan");
+    };
+    if (user || guest) {
+      open();
+      return true;
+    }
+    afterSignIn.current = open;
+    return false;
+  }, [plan, user, guest, go]);
+
+  /** "← New trip": clear the current plan and start again on Setup. Saved plans are kept. */
+  const newTrip = useCallback(() => {
+    const wasSaved = !!plan && savedIds.includes(plan.id);
+    setSheet(false);
+    setPlanState(undefined);
+    setDay(0);
+    setStopIdx(0);
+    go("setup");
+    setToast(wasSaved ? "Plan cleared. It's still in Your trips." : "Plan cleared.");
+  }, [plan, savedIds, go]);
 
   const openSaved = useCallback((p: Plan) => {
     setPlanState(p);
@@ -263,7 +293,7 @@ function useAppState() {
   return {
     theme, cycleTheme, input, setInput, plan, updatePlan, screen, go, day, setDay, stopIdx, setStopIdx,
     sheet, setSheet, gen, startPlan, changeMoods, edit, toggleStamp, checkIn, toggleNearby,
-    user, account, savedPlans, savedIds, savePlan, onSignedIn, continueAsGuest, openSaved, signOut, toast, setToast,
+    user, account, savedPlans, continueLastTrip, newTrip, savedIds, savePlan, onSignedIn, continueAsGuest, openSaved, signOut, toast, setToast,
     authReady, retry: () => run(input),
   };
 }
