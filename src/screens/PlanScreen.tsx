@@ -113,12 +113,6 @@ export function PlanScreen() {
       )}
 
       {plan.notices.map((n, i) => <p key={i} className="notice" role="status">{n}</p>)}
-      {d.index === 0 && plan.startLeg && (
-        <p className="small muted" style={{ margin: "12px 2px 0" }}>
-          From {plan.startLeg.from}: ~{plan.startLeg.km} km · ~{fmtDuration(plan.startLeg.minutes)} by road (estimate
-          {plan.startLeg.source === "google-routes" ? ", Google Routes" : ""}).
-        </p>
-      )}
 
       <div className="stat-row">
         <span className="eyebrow">{d.stops.length} stop{d.stops.length === 1 ? "" : "s"} · {fmtTime(totals.start)}–{fmtTime(totals.end)}</span>

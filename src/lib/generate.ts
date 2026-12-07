@@ -1,12 +1,18 @@
 // Build a plan from live Google data when available, else from the stored samples.
 import { DataUnavailable, cityPhoto, geocode, getCandidates, getLegs, mapsAvailable, type LegReq } from "./api";
-import { buildPlan, dayStartMinutes, haversineKm, retime } from "./planner";
-import { findSampleCity, KNOWN_CITIES } from "../data/sample";
-import type { LatLng, Plan, StartLeg, TripInput } from "./types";
+import { buildPlan, dayStartMinutes, retime } from "./planner";
+import { findSampleCity } from "../data/sample";
+import type { LatLng, Plan, TripInput } from "./types";
 
 export const STEPS = ["Finding places", "Checking hours and dates", "Working out routes", "Adding rain fallbacks"] as const;
 
-export async function generatePlan(input: TripInput, onStep: (i: number) => void = () => {}): Promise<Plan> {
+/** Keep only the fields the planner uses (drops a start city stored by older versions). */
+export function cleanInput(i: TripInput): TripInput {
+  return { place: i.place, days: i.days, hours: i.hours, hotel: i.hotel, moods: i.moods };
+}
+
+export async function generatePlan(raw: TripInput, onStep: (i: number) => void = () => {}): Promise<Plan> {
+  const input = cleanInput(raw);
   const place = input.place.trim();
   if (!place) throw new DataUnavailable("Type a place first.", "bad_request");
   onStep(0);
@@ -62,7 +68,6 @@ export async function generatePlan(input: TripInput, onStep: (i: number) => void
 
   onStep(2);
   if (live) plan = await withGoogleLegs(plan);
-  if (input.from?.trim()) plan.startLeg = await startLeg(input.from.trim(), plan.center, plan.placeLabel, live);
   onStep(3);
   return plan;
 }
@@ -91,18 +96,4 @@ export async function withGoogleLegs(plan: Plan): Promise<Plan> {
   } catch {
     return { ...plan, notices: [...plan.notices, "Route times from Google are unavailable, so travel times are rough estimates."] };
   }
-}
-
-async function startLeg(from: string, to: LatLng, toLabel: string, live: boolean): Promise<StartLeg | undefined> {
-  if (live) {
-    try {
-      const a = await geocode(from);
-      const { legs } = await getLegs([{ from: a, to, mode: "drive" }]);
-      if (legs[0]) return { from: a.label, km: legs[0].km, minutes: legs[0].minutes, source: "google-routes" };
-    } catch {}
-  }
-  const known = KNOWN_CITIES[from.toLowerCase().split(",")[0].trim()];
-  if (!known || from.toLowerCase().startsWith(toLabel.toLowerCase())) return undefined;
-  const km = Math.round(haversineKm({ lat: known[0], lng: known[1] }, to) * 1.25);
-  return { from: from.split(",")[0].trim(), km, minutes: Math.round((km / 50) * 60), source: "estimate" };
 }

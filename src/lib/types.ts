@@ -97,19 +97,12 @@ export interface Day {
 
 export interface TripInput {
   place: string;
-  from?: string;
   days: number;
   hours: number;
   hotel?: string;
   moods: Mood[];
 }
 
-export interface StartLeg {
-  from: string;
-  km: number;
-  minutes: number;
-  source: "estimate" | "google-routes";
-}
 
 /** A Google Places photo and its author attribution. */
 export interface PlacePhotoRef {
@@ -141,7 +134,6 @@ export interface Plan {
   origin: "sample" | "google";
   createdAt: string;
   notices: string[];
-  startLeg?: StartLeg;
   photo?: PlacePhotoRef;
   savedNearby: SavedNearby[];
   checkedInStopId?: string;

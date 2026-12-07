@@ -1,8 +1,6 @@
-import { useState } from "react";
 import { useApp } from "../store";
 import { MOODS, type Mood } from "../lib/types";
 import { themeLabel } from "../lib/themes";
-import { reverseCity } from "../lib/api";
 import { greeting } from "../lib/guest";
 import { Stamp } from "../components/Stamps";
 
@@ -18,34 +16,12 @@ export function ThemeButton() {
 export function Setup() {
   const { input, setInput, startPlan, account, savedPlans, openSaved, go, signOut, setToast } = useApp();
   const first = account ? greeting(account.name).replace(/^Hi /, "") : "";
-  const [locating, setLocating] = useState(false);
   const place = input.place.trim();
   const fill = ((input.hours - 2) / 10) * 100;
 
   const toggleMood = (m: Mood) =>
     setInput({ moods: input.moods.includes(m) ? input.moods.filter((x) => x !== m) : [...input.moods, m] });
 
-  const useMyCity = () => {
-    if (!("geolocation" in navigator)) return setToast("Your browser can't share a location. Type your city instead.");
-    setLocating(true);
-    navigator.geolocation.getCurrentPosition(
-      async (pos) => {
-        try {
-          const c = await reverseCity(pos.coords.latitude, pos.coords.longitude);
-          setInput({ from: c.label });
-        } catch (e) {
-          setToast((e as Error).message);
-        } finally {
-          setLocating(false);
-        }
-      },
-      () => {
-        setLocating(false);
-        setToast("Location isn't available here. Type your city instead.");
-      },
-      { maximumAge: 600000, timeout: 10000 },
-    );
-  };
 
   return (
     <main className="app no-tabs">
@@ -93,19 +69,6 @@ export function Setup() {
             autoComplete="off"
             enterKeyHint="go"
           />
-          <span className="from-row">
-            <span className="eyebrow" style={{ fontSize: 10 }}>From</span>
-            <input
-              type="text"
-              value={input.from ?? ""}
-              onChange={(e) => setInput({ from: e.target.value })}
-              placeholder="Your city, optional"
-              aria-label="Starting from, optional"
-            />
-            <button type="button" className="link-btn" onClick={useMyCity} disabled={locating}>
-              {locating ? "Finding…" : "Use my city"}
-            </button>
-          </span>
         </label>
 
         <div className="glass field">

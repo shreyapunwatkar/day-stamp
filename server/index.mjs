@@ -125,19 +125,6 @@ app.get("/api/geocode", route(async (req) => {
   return geocode(q);
 }));
 
-app.get("/api/reverse", route(async (req) => {
-  const lat = Number(req.query.lat), lng = Number(req.query.lng);
-  if (!Number.isFinite(lat) || !Number.isFinite(lng)) throw new Unavailable("Bad location.", 400, "bad_request");
-  // Round to ~1 km so the cache is useful and the exact position is not kept.
-  const rl = lat.toFixed(2), rg = lng.toFixed(2);
-  return cached(`rev:${rl},${rg}`, async () => {
-    const j = await google(`https://maps.googleapis.com/maps/api/geocode/json?latlng=${rl},${rg}&result_type=locality&key=${KEY}`);
-    const c = j.results?.[0]?.address_components?.[0];
-    if (!c) throw new Unavailable("We couldn't work out your city. Type it instead.", 404, "not_found");
-    return { label: c.long_name };
-  });
-}));
-
 app.get("/api/candidates", route(async (req) => {
   const place = String(req.query.place || "").trim().slice(0, 120);
   const moods = String(req.query.moods || "").split(",").filter(Boolean);

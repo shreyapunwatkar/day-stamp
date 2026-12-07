@@ -19,7 +19,7 @@ export type Account = { kind: "google"; name: string } | { kind: "guest"; name: 
 export type Screen = "setup" | "generating" | "plan" | "checkin" | "nearby" | "signin";
 const SCREENS: Screen[] = ["setup", "generating", "plan", "checkin", "nearby", "signin"];
 
-const DEFAULT_INPUT: TripInput = { place: "", from: "", days: 2, hours: 6, hotel: "", moods: ["slow-food"] };
+const DEFAULT_INPUT: TripInput = { place: "", days: 2, hours: 6, hotel: "", moods: ["slow-food"] };
 
 function load<T>(k: string, fallback: T): T {
   try {
@@ -45,7 +45,11 @@ interface GenState { step: number; error?: string; target: string }
 
 function useAppState() {
   const [theme, setThemeState] = useState<Theme>(loadTheme);
-  const [input, setInputState] = useState<TripInput>(() => ({ ...DEFAULT_INPUT, ...load("dp.input", {}) }));
+  const [input, setInputState] = useState<TripInput>(() => {
+    // Older versions stored a start city; it is no longer used, so drop it.
+    const { from: _drop, ...saved } = load("dp.input", {}) as Partial<TripInput> & { from?: unknown };
+    return { ...DEFAULT_INPUT, ...saved };
+  });
   // Plans stored by older builds use old wording, so they are dropped and rebuilt from Setup.
   const [plan, setPlanState] = useState<Plan | undefined>(() => {
     const p = load<Plan | undefined>("dp.plan", undefined);

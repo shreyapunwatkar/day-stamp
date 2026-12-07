@@ -152,12 +152,3 @@ export function findSampleCity(place: string): SampleCity | undefined {
   if (!p) return undefined;
   return SAMPLE_CITIES.find((c) => p === c.key || p.startsWith(c.key + ",") || p.split(/[\s,]+/).includes(c.key));
 }
-
-/** Rough coordinates for common start cities, used only for the start-leg estimate when live data is off. */
-export const KNOWN_CITIES: Record<string, [number, number]> = {
-  bengaluru: [12.9716, 77.5946], bangalore: [12.9716, 77.5946], mumbai: [19.076, 72.8777],
-  delhi: [28.6139, 77.209], "new delhi": [28.6139, 77.209], pune: [18.5204, 73.8567],
-  hyderabad: [17.385, 78.4867], chennai: [13.0827, 80.2707], kochi: [9.9312, 76.2673],
-  kolkata: [22.5726, 88.3639], ahmedabad: [23.0225, 72.5714], jaipur: [26.9124, 75.7873],
-  goa: [15.4989, 73.8278], udaipur: [24.5854, 73.7125], mysuru: [12.2958, 76.6394],
-};

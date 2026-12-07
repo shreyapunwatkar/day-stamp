@@ -49,8 +49,6 @@ export const getCandidates = (place: string, moods: string[], hotel?: string) =>
 export const geocode = (q: string) =>
   call<{ label: string; lat: number; lng: number }>(`/api/geocode?q=${encodeURIComponent(q)}`, undefined, `geo:${q.toLowerCase()}`);
 
-export const reverseCity = (lat: number, lng: number) =>
-  call<{ label: string }>(`/api/reverse?lat=${lat.toFixed(2)}&lng=${lng.toFixed(2)}`);
 
 export const cityPhoto = (q: string) =>
   call<PlacePhotoRef>(`/api/cityphoto?q=${encodeURIComponent(q)}`, undefined, `photo:${q.toLowerCase()}`);
