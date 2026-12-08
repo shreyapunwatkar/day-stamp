@@ -2,6 +2,16 @@
 
 A mobile-first web app (390 px wide) that plans city days for a traveller: welcome or home → setup → generating → postcard plan with ticket cards → check-in → nearby, plus a "Change the plan" sheet and a profile. The welcome screen offers Google sign-in, then a name-only guest option. Every screen after Welcome has the same bottom bar (Home, Plan, Profile); nearby is reached from check-in. Welcome shows only on the first open or after sign-out.
 
+## Run it on your computer (no keys needed)
+
+1. Install **Node.js 22 LTS** (22.12 or newer) from https://nodejs.org. It includes `npm`.
+2. Unzip the project and open a terminal in its folder (the one with `package.json`).
+3. `npm install` (once, about a minute; it needs the internet).
+4. `npm run dev`
+5. Open **http://localhost:5173** in your browser. To see it at phone size, open the browser's developer tools and pick a phone view (390 × 844).
+
+With no `.env`, the app runs on the Goa and Jaipur samples (other places get a general plan), and you sign in with a name as a guest. "Continue with Google" stays off until the Firebase config is added. Stop it with Ctrl+C.
+
 ## Run it
 
 ```bash
