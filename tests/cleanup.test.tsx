@@ -68,7 +68,7 @@ describe("theme", () => {
   it("is not on Welcome", () => {
     localStorage.clear();
     render(<App />);
-    expect(screen.getByRole("button", { name: /continue as guest/i })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /start planning/i })).toBeTruthy();
     expect(screen.queryByRole("button", { name: /theme/i })).toBeNull();
     expect(screen.queryByRole("combobox")).toBeNull();
   });
@@ -90,7 +90,7 @@ describe("one primary button per screen", () => {
     cleanup();
     localStorage.removeItem("dp.guest");
     render(<App />);
-    expect(primaries().map((b) => b.textContent)).toEqual(["Continue as guest"]);
+    expect(primaries().map((b) => b.textContent)).toEqual(["Start planning"]);
   });
 });
 

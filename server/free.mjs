@@ -228,7 +228,20 @@ function osmFacts(row, type) {
   return facts;
 }
 
-function fromOsm({ kind, row }, place) {
+/** The Commons file an OpenStreetMap place points to (its wikimedia_commons or image tag), if any. */
+export function osmPhotoFile(row) {
+  const t = row.extratags ?? {};
+  for (const v of [t.wikimedia_commons, t.image]) {
+    if (typeof v !== "string") continue;
+    const m = v.match(/^File:(.+)$/) ?? v.match(/^https:\/\/commons\.wikimedia\.org\/wiki\/File:(.+)$/) ?? v.match(/^https:\/\/upload\.wikimedia\.org\/wikipedia\/commons\/(?:thumb\/)?[0-9a-f]\/[0-9a-f]{2}\/([^/]+)/);
+    if (m) {
+      try { return decodeURIComponent(m[1]).replace(/ /g, "_"); } catch { return undefined; }
+    }
+  }
+  return undefined;
+}
+
+function fromOsm({ kind, row }, place, photo) {
   const k = OSM_KINDS[kind];
   const type = k.type;
   const [minutes, shortMinutes] = DURATION[type];
@@ -257,6 +270,7 @@ function fromOsm({ kind, row }, place) {
       : `A viewpoint near ${place}.`,
     facts: osmFacts(row, type),
     tags: [kind === "market" ? "market" : kind === "viewpoint" ? "scenic_spot" : kind],
+    photo,
     origin: "open",
   };
 }
@@ -361,7 +375,10 @@ export async function freeCandidates({ where, moods }) {
   ]);
 
   const picked = sights.slice(0, 30);
-  const credits = await commonsCredits(picked.map((x) => x.p.pageimage)).catch(() => { partial = true; return new Map(); });
+  // Enough food for a week of lunches and breaks; fewer of the other kinds so they don't crowd out the sights.
+  const places = osm.flatMap((list) => list.slice(0, ["restaurant", "cafe"].includes(list[0]?.kind) ? 25 : 8));
+  const files = [...picked.map((x) => x.p.pageimage), ...places.map((x) => osmPhotoFile(x.row))];
+  const credits = await commonsCredits(files).catch(() => { partial = true; return new Map(); });
   const out = [];
   const seen = new Set();
   const add = (c) => {
@@ -371,8 +388,10 @@ export async function freeCandidates({ where, moods }) {
     out.push(c);
   };
   for (const { p, rule } of picked) add(fromWiki(p, rule, where.label, p.pageimage ? credits.get(p.pageimage.replace(/ /g, "_")) : undefined));
-  // Enough food for a week of lunches and breaks; fewer of the other kinds so they don't crowd out the sights.
-  for (const list of osm) for (const x of list.slice(0, ["restaurant", "cafe"].includes(list[0]?.kind) ? 25 : 8)) add(fromOsm(x, where.label));
+  for (const x of places) {
+    const file = osmPhotoFile(x.row);
+    add(fromOsm(x, where.label, file ? credits.get(file) : undefined));
+  }
   return { candidates: out, partial };
 }
 

@@ -2,24 +2,23 @@ import { useEffect, useRef } from "react";
 import { useApp } from "../store";
 import { moodLabel, type Stop } from "../lib/types";
 import { dayTotals, fmtDuration, fmtTime } from "../lib/planner";
-import { GoogleCredit, PostcardImage, PostcardStamp, StopStamp } from "../components/Photo";
+import { GoogleCredit, PostcardImage, PostcardStamp, StopPhoto, TypeIcon } from "../components/Photo";
 import { sceneFor } from "../lib/scene";
 import { FactList, SummaryTag, legText } from "../components/Trust";
 import { NavBar } from "../components/NavBar";
 import { generalBanner } from "../lib/general";
 
-const LETTER = { sight: "S", food: "F", view: "V", walk: "W" } as const;
-
 function Ticket({ stop, n, sample, onStamp }: { stop: Stop; n: number; sample: boolean; onStamp: () => void }) {
   const general = stop.candidateId.startsWith("gen-");
   return (
     <article className={`ticket${stop.stamped ? " stamped" : ""}`} aria-label={`Stop ${n}: ${stop.name}`}>
+      <StopPhoto photo={stop.photo} name={stop.name} />
       <div className="top">
         <div>
           <div className="eyebrow kind">{stop.type} · Stop {n}</div>
           <h3 className="serif">{stop.name}</h3>
         </div>
-        <StopStamp photo={stop.photo} letter={LETTER[stop.type]} />
+        {!stop.photo?.name && <div className="badge" aria-hidden><TypeIcon type={stop.type} /></div>}
       </div>
       <div className="when">
         <span>{fmtTime(stop.start)}</span>
@@ -28,7 +27,6 @@ function Ticket({ stop, n, sample, onStamp }: { stop: Stop; n: number; sample: b
         {stop.area && <><span className="dot" />
         <span className="muted" style={{ fontWeight: 500 }}>{stop.area}</span></>}
       </div>
-      {stop.photo?.name && <p className="stop-credit"><GoogleCredit photo={stop.photo} className="" /></p>}
       <p className="reason">{stop.reason}</p>
       <div className="perf" />
       <p className="fallback">
@@ -36,7 +34,7 @@ function Ticket({ stop, n, sample, onStamp }: { stop: Stop; n: number; sample: b
         {stop.fallback.rainVerify && <> <span className="tag verify">Verify</span></>}
       </p>
       <p className="fallback"><b>Short on time:</b> {stop.fallback.short.replace(/^Short on time: /, "")}</p>
-      <FactList facts={stop.facts} />
+      <FactList facts={stop.facts} extra={stop.photo?.name && <GoogleCredit photo={stop.photo} className="" />} />
       <div className="foot">
         <div className="tags">
           <SummaryTag facts={stop.facts} />
@@ -109,13 +107,6 @@ export function PlanScreen() {
         </section>
       )}
       {plan.notices.map((n, i) => <p key={i} className="notice" role="status">{n}</p>)}
-      {plan.origin === "open" && (
-        <p className="small muted attribution">
-          Map data ©{" "}
-          <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a>
-          {" "}· Sights: Wikipedia · Photos: Wikimedia Commons
-        </p>
-      )}
 
       <div className="stat-row">
         <span className="eyebrow">{d.stops.length} stop{d.stops.length === 1 ? "" : "s"} · {fmtTime(totals.start)}–{fmtTime(totals.end)}</span>
@@ -158,6 +149,17 @@ export function PlanScreen() {
         <button className="btn" onClick={() => go("checkin")}>I'm at a stop</button>
         <button className="btn dark" onClick={() => setSheet(true)} disabled={!d.stops.length}>Change it</button>
       </div>
+      {plan.origin === "open" && (
+        <details className="credits">
+          <summary>Credits</summary>
+          <p className="small muted attribution">
+            Map data ©{" "}
+            <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a>
+            {" "}· Sights: Wikipedia · Photos: Wikimedia Commons
+            {plan.photo?.source === "commons" && <><br />Cover <GoogleCredit photo={plan.photo} className="" /></>}
+          </p>
+        </details>
+      )}
       <span className="sr-only">Showing stop {stopIdx + 1}</span>
       <NavBar />
     </main>

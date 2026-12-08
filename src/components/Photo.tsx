@@ -209,7 +209,8 @@ export function PostcardImage({ photo, scene, place }: { photo?: PlacePhotoRef; 
     return (
       <>
         <img src={photoUrl(photo.name, 900)} alt={`Photo of ${place}`} onError={() => setFailed((f) => ({ ...f, google: true }))} />
-        <GoogleCredit photo={photo} />
+        {/* Google asks for its credit on the photo. A Commons photo is credited at the bottom of the plan. */}
+        {photo.source !== "commons" && <GoogleCredit photo={photo} />}
       </>
     );
   }
@@ -230,6 +231,39 @@ export function PostcardStamp({ place }: { place: string }) {
   const [failed, setFailed] = useState(false);
   if (!local || failed) return null;
   return <Stamp kind="sun" size="s4" className="postcard-stamp" photo={{ src: local.src, onError: () => setFailed(true) }} />;
+}
+
+/** A small drawn icon for a stop with no photo: a landmark, a cup, a hill or a path. */
+export function TypeIcon({ type }: { type: "sight" | "food" | "view" | "walk" }) {
+  const common = { fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
+  return (
+    <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden {...common}>
+      {type === "sight" && <><path d="M3 21h18M5 21V10M19 21V10M9 21v-7M15 21v-7M3 10l9-6 9 6Z" /></>}
+      {type === "food" && <><path d="M5 9h12v4a6 6 0 0 1-12 0Z" /><path d="M17 10h1.5a2.5 2.5 0 0 1 0 5H16M8 3v3M11 3v3M14 3v3" /></>}
+      {type === "view" && <><path d="M2 20l7-11 4 6 3-4 6 9Z" /><circle cx="17" cy="6" r="2" /></>}
+      {type === "walk" && <><circle cx="13" cy="4" r="2" /><path d="M10 21l2-6-3-3 2-5 4 3 3 1M12 15l3 6M9 12l-3 2" /></>}
+    </svg>
+  );
+}
+
+/** A stop's photo, across the top of its card. Nothing when there is no photo (the card shows an icon instead). */
+export function StopPhoto({ photo, name }: { photo?: PlacePhotoRef; name: string }) {
+  const [failed, setFailed] = useState(false);
+  if (!photo?.name || failed) return null;
+  return (
+    <div className="stop-photo">
+      <img src={photoUrl(photo.name, 640)} alt={`Photo of ${name}`} loading="lazy" onError={() => setFailed(true)} />
+    </div>
+  );
+}
+
+/** A trip's small picture in the trips list: the place's own photo, then its live photo. */
+export function TripThumb({ place, photo }: { place: string; photo?: PlacePhotoRef }) {
+  const local = localPhotos(place);
+  const src = local.stamp?.src ?? local.postcard?.src ?? (photo?.name ? photoUrl(photo.name, 160) : undefined);
+  const [failed, setFailed] = useState(false);
+  if (!src || failed) return <span className="trip-thumb empty" aria-hidden><TypeIcon type="view" /></span>;
+  return <span className="trip-thumb" aria-hidden><img src={src} alt="" loading="lazy" onError={() => setFailed(true)} /></span>;
 }
 
 /** A stop's stamp: its Google photo in a stamp frame, or the stop's letter when there is no photo. */

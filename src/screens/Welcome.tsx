@@ -41,6 +41,8 @@ export function Welcome() {
     }
   };
 
+  // With Google on offer, the other way in is "as guest"; without it, it is simply the way in.
+  const guestLabel = authConfigured || user ? "Continue as guest" : "Start planning";
   return (
     <main className="app no-tabs welcome">
       {/* The app's own icon, the same one on the home screen and in the browser tab. */}
@@ -75,7 +77,7 @@ export function Welcome() {
           setGuestError(continueAsGuest(guestName));
         }}
       >
-        <h2 id="guest-title" className="sr-only">Continue as guest</h2>
+        <h2 id="guest-title" className="sr-only">{guestLabel}</h2>
         <label className="glass field">
           <span className="eyebrow">Your name</span>
           <input
@@ -92,7 +94,7 @@ export function Welcome() {
         </label>
         {guestError && <p id="guest-error" className="notice err" role="alert">{guestError}</p>}
         <button className="btn dark block" style={{ marginTop: 14 }} type="submit">
-          Continue as guest
+          {guestLabel}
         </button>
         <p id="guest-note" className="small muted" style={{ marginTop: 12 }}>
           Your name and trips stay on this device.

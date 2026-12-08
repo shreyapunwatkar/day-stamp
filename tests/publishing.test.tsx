@@ -39,7 +39,7 @@ describe("opening screen", () => {
     const first = render(<App />);
     expect(screen.getByRole("heading", { name: /plan a day that fits/i })).toBeTruthy();
     await userEvent.type(screen.getByLabelText(/your name/i), "Shreya");
-    await userEvent.click(screen.getByRole("button", { name: /continue as guest/i }));
+    await userEvent.click(screen.getByRole("button", { name: /start planning/i }));
     expect(await screen.findByLabelText(/type a place/i)).toBeTruthy();
     first.unmount();
 

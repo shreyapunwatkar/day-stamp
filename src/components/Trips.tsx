@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useApp } from "../store";
 import type { Plan } from "../lib/types";
+import { TripThumb } from "./Photo";
 
 const tripLine = (p: Plan) =>
   `${p.days.length} day${p.days.length === 1 ? "" : "s"} · ${p.input.hours} h a day`;
@@ -27,6 +28,7 @@ export function TripList({ trips, onDelete, empty, scope = "device" }: {
     <ul className="trip-list">
       {trips.map((p) => (
         <li key={p.id} className="glass trip-row">
+          {confirm !== p.id && <TripThumb place={p.placeLabel} photo={p.photo} />}
           {confirm === p.id ? (
             <div className="trip-confirm" role="group" aria-label={`Delete your ${p.placeLabel} trip?`}>
               <span className="small">

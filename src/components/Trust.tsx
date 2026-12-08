@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { Fact, Leg } from "../lib/types";
 
 const fmtDate = (iso?: string) =>
@@ -21,8 +22,8 @@ export function SummaryTag({ facts }: { facts: Fact[] }) {
   return <span className="tag verify">Verify</span>;
 }
 
-export function FactList({ facts }: { facts: Fact[] }) {
-  if (!facts.length) return null;
+export function FactList({ facts, extra }: { facts: Fact[]; extra?: ReactNode }) {
+  if (!facts.length && !extra) return null;
   return (
     <details className="facts-wrap">
       <summary>Hours, prices and sources</summary>
@@ -36,6 +37,7 @@ export function FactList({ facts }: { facts: Fact[] }) {
             <TrustTag fact={f} />
           </li>
         ))}
+        {extra && <li className="fact-extra">{extra}</li>}
       </ul>
     </details>
   );

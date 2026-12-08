@@ -335,8 +335,15 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
   backdrop-filter: blur(var(--blur)); -webkit-backdrop-filter: blur(var(--blur));
 }
 .ticket .badge.photo-stamp { padding: 3px; background: #fff; outline: 2px dotted #fff; outline-offset: 1px; box-shadow: 0 4px 10px rgba(30,30,60,.15); transform: rotate(3deg); overflow: hidden; }
-.ticket .stop-credit { margin: 6px 0 0; font-size: 11px; color: var(--ink-3); }
-.ticket .stop-credit a { color: inherit; text-decoration: underline; text-underline-offset: 2px; display: inline-flex; min-height: 44px; margin: -12px 0; align-items: center; }
+.stop-photo { margin: -6px -6px 14px; height: 132px; border-radius: 16px; overflow: hidden; background: rgba(34, 56, 154, 0.08); }
+.stop-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.fact-extra { font-size: 11px; color: var(--ink-3); }
+.fact-extra a, .credits a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+.credits { margin: 14px 4px 0; }
+.credits summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font-size: 12px; font-weight: 600; color: var(--ink-3); }
+.credits .attribution { margin: 0; }
+.trip-thumb { flex: none; width: 44px; height: 44px; border-radius: 12px; overflow: hidden; display: grid; place-items: center; background: rgba(34, 56, 154, 0.1); color: var(--postcard-ink); }
+.trip-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .ticket.stamped { outline: 2px solid var(--ok); outline-offset: -2px; }
 .ticket .top { display: flex; justify-content: space-between; gap: 10px; }
 .ticket .kind { color: var(--postcard-ink); }
@@ -481,7 +488,7 @@ details.facts-wrap summary { cursor: pointer; font-size: 12px; font-weight: 600;
 .profile-card { display: flex; align-items: center; gap: 16px; padding: 18px 20px; border-radius: 26px; margin-top: 26px; }
 .profile-name { margin: 0; font-size: 23px; line-height: 1.05; overflow-wrap: anywhere; }
 .trip-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
-.trip-row { display: flex; align-items: center; gap: 8px; padding: 12px 14px 12px 20px; border-radius: 22px; min-height: 64px; }
+.trip-row { display: flex; align-items: center; gap: 10px; padding: 10px 14px 10px 10px; border-radius: 22px; min-height: 64px; }
 .trip-open { min-height: 44px; flex: 1; min-width: 0; display: flex; align-items: center; justify-content: space-between; text-align: left; font-weight: 600; font-size: 15px; }
 .trip-open .name small { display: block; font-weight: 500; color: var(--ink-3); font-size: 12px; margin-top: 2px; }
 .trip-actions { display: flex; gap: 6px; flex: none; }

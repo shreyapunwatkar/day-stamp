@@ -49,9 +49,9 @@ export function Profile() {
         <p className="small muted" data-testid="delete-note" style={{ margin: "12px 2px 0" }}>
           {guest ? "Delete removes a trip from this device only." : "Delete removes a trip from your Google account, on all your devices."}
         </p>
-        {guest && (
+        {guest && authConfigured && (
           <p className="small muted" data-testid="guest-note" style={{ margin: "6px 2px 0" }}>
-            Guest trips stay on this device{authConfigured ? " unless you continue with Google." : " and won't sync until Google sign-in is connected."}
+            Guest trips stay on this device unless you continue with Google.
           </p>
         )}
       </section>

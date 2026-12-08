@@ -189,3 +189,15 @@ describe("Free map data (OpenStreetMap + Wikipedia), no key", () => {
     expect((await realFetch(`${base}/api/staticmap?pts=1,2`)).status).toBe(503); // Google-only
   });
 });
+
+describe("photos for OpenStreetMap places", () => {
+  it("reads the Commons file from a place's wikimedia_commons or image tag, and nothing else", async () => {
+    const { osmPhotoFile } = await import("../../server/free.mjs");
+    expect(osmPhotoFile({ extratags: { wikimedia_commons: "File:Om Beach.jpg" } })).toBe("Om_Beach.jpg");
+    expect(osmPhotoFile({ extratags: { image: "https://commons.wikimedia.org/wiki/File:Cafe%20X.jpg" } })).toBe("Cafe_X.jpg");
+    expect(osmPhotoFile({ extratags: { image: "https://upload.wikimedia.org/wikipedia/commons/a/ab/Food.png" } })).toBe("Food.png");
+    expect(osmPhotoFile({ extratags: { image: "https://example.com/photo.jpg" } })).toBeUndefined();
+    expect(osmPhotoFile({ extratags: { wikimedia_commons: "Category:Beaches" } })).toBeUndefined();
+    expect(osmPhotoFile({})).toBeUndefined();
+  });
+});
