@@ -4,7 +4,7 @@ import { mapsSource, placeFeatures, type MapsSource } from "../lib/api";
 import { findSampleCity } from "../data/sample";
 import { BASIC_MOODS, moodsFor } from "../lib/moods";
 import { MOODS, type Mood } from "../lib/types";
-import { Stamp } from "../components/Stamps";
+import { PhotoStamp } from "../components/Photo";
 import { NavBar } from "../components/NavBar";
 
 /** Every half hour from a to b, both included. */
@@ -60,7 +60,8 @@ export function Setup() {
   return (
     <main className="app has-tabs">
       {/* The one decorative element, top right, clear of the heading and the form. */}
-      <Stamp kind="hills" size="s2" className="deco" style={{ top: 18, right: 14 }} />
+      {/* The typed place's photo as a stamp (a default place before anything is typed). */}
+      <PhotoStamp place={place} />
       <p className="eyebrow" style={{ marginTop: 18 }}>New trip</p>
       <h1 className="display" style={{ margin: "26px 0 16px" }}>
         Where are <em>you going?</em>

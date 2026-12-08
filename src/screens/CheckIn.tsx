@@ -1,3 +1,4 @@
+import { StopThumb } from "../components/Photo";
 import { useEffect, useState } from "react";
 import { useApp } from "../store";
 import type { Stop } from "../lib/types";
@@ -40,7 +41,7 @@ function TodayMap({ stops, here }: { stops: Stop[]; here: number }) {
           </g>
         ))}
       </svg>
-      <span className="note">Sketch, not to scale · Google Maps not connected</span>
+      <span className="note">Sketch, not to scale</span>
     </div>
   );
 }
@@ -62,6 +63,7 @@ export function CheckIn() {
         {d.stops.map((s, i) => (
           <button key={s.id} role="radio" aria-checked={s.id === plan.checkedInStopId} className="glass list-row" onClick={() => checkIn(s.id)}>
             <span className="radio" aria-hidden />
+            <StopThumb photo={s.photo} type={s.type} />
             <span className="name">{s.name}</span>
             <span className="meta">STOP {i + 1}</span>
           </button>

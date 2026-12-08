@@ -59,7 +59,7 @@ export async function generatePlan(raw: TripInput, onStep: (i: number) => void =
     } catch (e) {
       plan = undefined;
       // Too few mapped places (or the map service is down): a general plan, whose one banner says so.
-      if (!sample) return buildGeneralPlan(input, notices);
+      if (!sample) return withCover(buildGeneralPlan(input, notices), place);
       notices.push(`Live map data is unavailable (${(e as Error).message}), so this plan uses the stored sample for ${sample.label}.`);
     }
   } else if (!sample) {
@@ -100,6 +100,12 @@ export async function generatePlan(raw: TripInput, onStep: (i: number) => void =
   if (source === "google") plan = await withGoogleLegs(plan);
   onStep(3);
   return plan;
+}
+
+/** A general plan still gets the town's own photo on its postcard when the map service has one. */
+async function withCover(plan: Plan, place: string): Promise<Plan> {
+  const photo = await cityPhoto(place).catch(() => undefined);
+  return photo?.name ? { ...plan, photo } : plan;
 }
 
 /** Title-case the first part of what was typed: "bengaluru, india" becomes "Bengaluru". */

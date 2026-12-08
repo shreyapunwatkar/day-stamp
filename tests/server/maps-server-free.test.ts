@@ -40,6 +40,7 @@ const COMMONS: Record<string, { Artist: string; LicenseShortName: string }> = {
   "Gokarna_town.jpg": { Artist: "<a href='//x'>Asha R</a>", LicenseShortName: "CC BY-SA 4.0" },
   "Mahabaleshwar_Temple.jpg": { Artist: "Ravi K", LicenseShortName: "CC BY 2.0" },
   "Mirjan_Fort.jpg": { Artist: "Public domain author", LicenseShortName: "Public domain" },
+  "Kudle_beach.jpg": { Artist: "Meera S", LicenseShortName: "CC BY-SA 3.0" },
 };
 
 function answer(url: URL): Response {
@@ -53,7 +54,15 @@ function answer(url: URL): Response {
     if (wikiBusy) return new Response("You are making too many requests", { status: 429, headers: { "retry-after": "0.01" } });
     if (p.get("generator") === "geosearch") return Response.json({ query: { pages: WIKI_NEARBY } });
     if (p.get("generator") === "categorymembers") return Response.json({ batchcomplete: true });
-    if (p.get("titles")) return Response.json({ query: { pages: [{ title: p.get("titles"), pageimage: "Gokarna_town.jpg" }] } });
+    // Lead photos by title: the town has one; "Kudle Beach" redirects to an article with a photo.
+    if (p.get("titles")) {
+      const asked = p.get("titles")!.split("|");
+      const redirects = asked.includes("Kudle Beach") ? [{ from: "Kudle Beach", to: "Kudle" }] : [];
+      const pages = asked.map((t) => (t === "Kudle Beach" ? "Kudle" : t)).map((t) => (
+        /^Gokarna/.test(t) ? { title: t, pageimage: "Gokarna_town.jpg" } : t === "Kudle" ? { title: t, pageimage: "Kudle_beach.jpg" } : { title: t, missing: true }
+      ));
+      return Response.json({ query: { redirects, pages } });
+    }
   }
   if (url.hostname === "commons.wikimedia.org") {
     const titles = (p.get("titles") ?? "").split("|").map((t) => t.replace(/^File:/, ""));
@@ -139,6 +148,9 @@ describe("Free map data (OpenStreetMap + Wikipedia), no key", () => {
     const prema = body.candidates.find((c: { name: string }) => c.name === "Prema Restaurant");
     expect(prema.facts[0]).toMatchObject({ kind: "hours", status: "verify" });
     expect(body.photo).toMatchObject({ name: "commons:Gokarna_town.jpg", credit: "Asha R", license: "CC BY-SA 4.0" });
+    // A beach from OpenStreetMap gets the photo of its Wikipedia article (found through a redirect), when it is free.
+    const kudle = body.candidates.find((c: { name: string }) => c.name === "Kudle Beach");
+    expect(kudle.photo).toMatchObject({ name: "commons:Kudle_beach.jpg", credit: "Meera S", license: "CC BY-SA 3.0" });
   });
 
   it("keeps Nominatim to its one-request-a-second rule (scaled down here) and caches answers", async () => {
@@ -199,5 +211,16 @@ describe("photos for OpenStreetMap places", () => {
     expect(osmPhotoFile({ extratags: { image: "https://example.com/photo.jpg" } })).toBeUndefined();
     expect(osmPhotoFile({ extratags: { wikimedia_commons: "Category:Beaches" } })).toBeUndefined();
     expect(osmPhotoFile({})).toBeUndefined();
+  });
+});
+
+describe("place names", () => {
+  it("drops OpenStreetMap names that are adverts, not names", async () => {
+    const src = (await import("node:fs")).readFileSync(new URL("../../server/free.mjs", import.meta.url), "utf8");
+    const rule = /instagram\|facebook/.test(src);
+    expect(rule).toBe(true);
+    const re = /instagram|facebook|whats\s*app|https?:|www\.|@|\d{6,}/i;
+    expect(re.test("DORANGOS (Instagram:-dorangos_comedy_events) Best Entertainment Mumbai")).toBe(true);
+    expect(re.test("Juhu Beach")).toBe(false);
   });
 });

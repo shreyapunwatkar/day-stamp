@@ -1,5 +1,5 @@
-import { useId, useState, type ReactNode } from "react";
-import { photoUrl } from "../lib/api";
+import { useEffect, useId, useState, type ReactNode } from "react";
+import { cityPhoto, photoUrl } from "../lib/api";
 import { SCENE_LABEL, type Scene } from "../lib/scene";
 import type { PlacePhotoRef } from "../lib/types";
 import { localPhotos } from "../data/photos";
@@ -246,10 +246,92 @@ export function TypeIcon({ type }: { type: "sight" | "food" | "view" | "walk" })
   );
 }
 
+/** A drawn picture for a stop with no photo, sized like a photo so every card looks the same. */
+export function StopArt({ type, beach = false }: { type: "sight" | "food" | "view" | "walk"; beach?: boolean }) {
+  return (
+    <div className="stop-photo art">
+      <Frame label={`Illustration: ${type === "food" ? "a meal" : beach ? "a beach" : type === "view" ? "a view" : type === "walk" ? "a street walk" : "a landmark"}`}>
+        {type === "food" && (
+          <>
+            <rect width="360" height="196" fill="#f3e2c4" />
+            {Array.from({ length: 9 }, (_, i) => (
+              <path key={i} d={`M${i * 40} 0 h40 v26 a20 12 0 0 1 -40 0Z`} fill={i % 2 ? C.white : "#d65a4a"} />
+            ))}
+            <rect y="120" width="360" height="76" fill="#b9835a" />
+            <ellipse cx="150" cy="130" rx="86" ry="34" fill={C.white} stroke="#d9cdb2" strokeWidth="3" />
+            <circle cx="112" cy="124" r="15" fill="#e9a23b" />
+            <circle cx="150" cy="116" r="15" fill="#7a9a3c" />
+            <circle cx="188" cy="124" r="15" fill="#c8553d" />
+            <ellipse cx="150" cy="142" rx="30" ry="9" fill="#f6ecd2" />
+            <rect x="262" y="98" width="40" height="44" rx="6" fill={C.white} stroke="#d9cdb2" strokeWidth="3" />
+            <path d="M302 108 h8 a8 8 0 0 1 0 16 h-8" fill="none" stroke="#d9cdb2" strokeWidth="4" />
+            <rect x="266" y="104" width="32" height="10" fill="#9b6b43" />
+            <path d="M272 90 c-6 -8 6 -12 0 -22 M286 90 c-6 -8 6 -12 0 -22" fill="none" stroke="#fff" strokeWidth="3" strokeLinecap="round" />
+          </>
+        )}
+        {type === "sight" && (
+          <>
+            <circle cx="300" cy="44" r="18" fill={C.sun} />
+            <path d="M0 140 L60 120 L130 132 L220 116 L300 128 L360 118 V196 H0Z" fill={C.tan} />
+            <g fill={C.white} stroke="#d8cfb8" strokeWidth="1.5">
+              <rect x="110" y="84" width="140" height="74" />
+              <path d="M150 84 a30 30 0 0 1 60 0Z" />
+              <rect x="96" y="60" width="18" height="98" />
+              <rect x="246" y="60" width="18" height="98" />
+              <path d="M96 60 l9 -14 l9 14Z M246 60 l9 -14 l9 14Z" />
+            </g>
+            <path d="M180 48 v6" stroke="#8a7a5a" strokeWidth="2" />
+            {[128, 164, 200].map((x) => <path key={x} d={`M${x} 158 v-30 a16 16 0 0 1 32 0 v30Z`} fill="#c9b994" />)}
+            <rect y="158" width="360" height="38" fill={C.olive} />
+          </>
+        )}
+        {beach && (
+          <>
+            <circle cx="290" cy="48" r="20" fill={C.sun} />
+            <rect y="92" width="360" height="56" fill={C.sea} />
+            <path d="M0 104 q20 -6 40 0 t40 0 t40 0 t40 0 t40 0 t40 0 t40 0 t40 0 t40 0" fill="none" stroke="#9fd0e6" strokeWidth="3" />
+            <path d="M0 140 C80 126 200 150 360 132 V196 H0Z" fill={C.sand} />
+            <path d="M0 140 C80 126 200 150 360 132" fill="none" stroke={C.white} strokeWidth="4" />
+            <path d="M70 168 l40 -40 l40 40Z" fill="#d65a4a" />
+            <path d="M110 128 v46" stroke="#8a7a5a" strokeWidth="3" />
+            <Palm x={286} y={170} s={1} />
+          </>
+        )}
+        {type === "view" && !beach && (
+          <>
+            <circle cx="96" cy="60" r="20" fill={C.sun} />
+            <path d="M0 120 L70 70 L130 104 L200 52 L280 100 L360 66 V196 H0Z" fill="#9fb48a" />
+            <path d="M0 140 L90 104 L170 134 L250 96 L360 130 V196 H0Z" fill={C.deep} />
+            <rect y="150" width="360" height="46" fill={C.sea} />
+            <path d="M0 160 q20 -6 40 0 t40 0 t40 0 t40 0 t40 0 t40 0 t40 0 t40 0 t40 0" fill="none" stroke="#9fd0e6" strokeWidth="3" />
+          </>
+        )}
+        {type === "walk" && (
+          <>
+            <path d="M0 196 L150 110 H210 L360 196Z" fill="#d8c9a6" />
+            {[[20, 90, "#d65a4a"], [250, 90, "#2c4aa8"], [80, 104, "#e9a23b"], [200, 104, "#7a9a3c"]].map(([x, y, c], i) => (
+              <g key={i}>
+                <rect x={Number(x)} y={Number(y) + 18} width="90" height="60" fill={C.white} stroke="#d8cfb8" />
+                <path d={`M${x} ${Number(y) + 18} l10 -18 h70 l10 18Z`} fill={String(c)} />
+                <circle cx={Number(x) + 25} cy={Number(y) + 52} r="8" fill="#e9a23b" />
+                <circle cx={Number(x) + 45} cy={Number(y) + 52} r="8" fill="#c8553d" />
+                <circle cx={Number(x) + 65} cy={Number(y) + 52} r="8" fill="#7a9a3c" />
+              </g>
+            ))}
+            <path d="M0 30 q90 30 180 0 t180 0" fill="none" stroke="#8a7a5a" strokeWidth="1.5" />
+            {Array.from({ length: 12 }, (_, i) => <path key={i} d={`M${12 + i * 30} ${34 + Math.round(10 * Math.sin((i / 11) * Math.PI))} l8 14 l8 -14Z`} fill={i % 2 ? "#d65a4a" : "#2c4aa8"} />)}
+          </>
+        )}
+      </Frame>
+      <span className="art-label">Illustration</span>
+    </div>
+  );
+}
+
 /** A stop's photo, across the top of its card. Nothing when there is no photo (the card shows an icon instead). */
-export function StopPhoto({ photo, name }: { photo?: PlacePhotoRef; name: string }) {
+export function StopPhoto({ photo, name, type }: { photo?: PlacePhotoRef; name: string; type: "sight" | "food" | "view" | "walk" }) {
   const [failed, setFailed] = useState(false);
-  if (!photo?.name || failed) return null;
+  if (!photo?.name || failed) return <StopArt type={type} beach={/beach|chowpatty|\bsea\b/i.test(name)} />;
   return (
     <div className="stop-photo">
       <img src={photoUrl(photo.name, 640)} alt={`Photo of ${name}`} loading="lazy" onError={() => setFailed(true)} />
@@ -277,4 +359,43 @@ export function StopStamp({ photo, letter }: { photo?: PlacePhotoRef; letter: st
     );
   }
   return <div className="badge" aria-hidden>{letter}</div>;
+}
+
+/** Where the corner stamp's photo comes from when there is no trip yet. */
+export const DEFAULT_STAMP_PLACE = "Jaipur";
+
+/**
+ * The corner stamp on Home and Setup: a real photo of the place (the typed place, else the last trip,
+ * else a default place), from the map service. The drawn stamp shows only when no photo loads.
+ */
+export function PhotoStamp({ place, photo }: { place?: string; photo?: PlacePhotoRef }) {
+  const [found, setFound] = useState<PlacePhotoRef>();
+  const [failed, setFailed] = useState<string>();
+  const q = (place?.trim() || DEFAULT_STAMP_PLACE).slice(0, 80);
+  useEffect(() => {
+    if (photo?.name) return;
+    let on = true;
+    const t = setTimeout(() => {
+      cityPhoto(q).then((p) => on && setFound(p?.name ? p : undefined)).catch(() => on && setFound(undefined));
+    }, 600);
+    return () => { on = false; clearTimeout(t); };
+  }, [q, photo?.name]);
+  const use = photo?.name ? photo : found;
+  const credit = use?.source === "commons" ? `Photo: ${use.credit ?? "Wikimedia Commons"}${use.license ? `, ${use.license}` : ""} · Wikimedia Commons` : undefined;
+  return (
+    <div className="deco photo-deco" title={credit}>
+      <Stamp
+        kind="hills"
+        size="s2"
+        photo={use?.name && failed !== use.name ? { src: photoUrl(use.name, 240), onError: () => setFailed(use.name) } : undefined}
+      />
+    </div>
+  );
+}
+
+/** A stop's small picture in a list: its photo, or a drawn icon for its type. */
+export function StopThumb({ photo, type }: { photo?: PlacePhotoRef; type: "sight" | "food" | "view" | "walk" }) {
+  const [failed, setFailed] = useState(false);
+  if (!photo?.name || failed) return <span className="trip-thumb empty" aria-hidden><TypeIcon type={type} /></span>;
+  return <span className="trip-thumb" aria-hidden><img src={photoUrl(photo.name, 160)} alt="" loading="lazy" onError={() => setFailed(true)} /></span>;
 }

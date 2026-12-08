@@ -211,9 +211,9 @@ app.get("/api/candidates", route(async (req) => {
       } catch {}
     }
     const wanted = [...new Set(moods)].sort().join(",");
-    const { candidates, partial } = await cached(`fcand:${where.lat.toFixed(3)},${where.lng.toFixed(3)}:${wanted}`, () => freeCandidates({ where, moods }));
+    const { candidates, partial } = await cached(`fcand2:${where.lat.toFixed(3)},${where.lng.toFixed(3)}:${wanted}`, () => freeCandidates({ where, moods }));
     if (candidates.length < 3) throw new Unavailable(`OpenStreetMap and Wikipedia have too few places for ${where.label} to build a plan.`, 404, "not_found");
-    const photo = await cached(`fphoto:${where.label.toLowerCase()}`, () => freeCityPhoto(where));
+    const photo = await cached(`fphoto2:${where.label.toLowerCase()}`, () => freeCityPhoto(where));
     return {
       label: where.label, center: { lat: where.lat, lng: where.lng }, hotel: hotelAt, candidates, photo: photo?.name ? photo : undefined,
       source: "free", partial: partial || undefined,
@@ -245,7 +245,7 @@ app.get("/api/cityphoto", route(async (req) => {
   const q = String(req.query.q || "").trim().slice(0, 120);
   if (FREE) {
     const where = await geocode(q);
-    const p = await cached(`fphoto:${where.label.toLowerCase()}`, () => freeCityPhoto(where));
+    const p = await cached(`fphoto2:${where.label.toLowerCase()}`, () => freeCityPhoto(where));
     if (!p?.name) throw new Unavailable("No photo found.", 404, "not_found");
     return p;
   }

@@ -106,6 +106,9 @@ describe("plan screen", () => {
     expect(within(screen.getByRole("group", { name: "Days" })).getAllByRole("button").map((b) => b.textContent)).toEqual(["Day 1", "Day 2"]);
     expect(document.querySelectorAll(".ticket").length).toBeGreaterThan(0);
     expect(document.querySelectorAll(".ticket .tag.verify").length).toBeGreaterThan(0);
+    // No green "checked" summary on the cards: sources are inside "Hours, prices and sources".
+    expect(document.querySelectorAll(".ticket .foot .tag.ok, .ticket .foot .tag.checked").length).toBe(0);
+    expect(document.querySelector(".ticket .foot")?.textContent).not.toMatch(/checked/);
     expect(screen.getByRole("button", { name: "I'm at a stop" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Change it" })).toBeTruthy();
   });

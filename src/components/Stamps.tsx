@@ -40,7 +40,9 @@ export function Stamp({ kind, size = "s2", style, className = "", photo }: {
   return (
     <div className={`stamp ${size} ${className}`} style={style} aria-hidden>
       <div className="art" style={{ background: a.bg }}>
-        {photo ? <img src={photo.src} alt="" onError={photo.onError} /> : a.el}
+        {/* The drawing stays underneath, so a slow or missing photo never leaves an empty stamp. */}
+        {a.el}
+        {photo && <img src={photo.src} alt="" onError={photo.onError} />}
       </div>
     </div>
   );

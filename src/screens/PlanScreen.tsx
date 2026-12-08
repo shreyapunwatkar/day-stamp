@@ -2,9 +2,9 @@ import { useEffect, useRef } from "react";
 import { useApp } from "../store";
 import { moodLabel, type Stop } from "../lib/types";
 import { dayTotals, fmtDuration, fmtTime } from "../lib/planner";
-import { GoogleCredit, PostcardImage, PostcardStamp, StopPhoto, TypeIcon } from "../components/Photo";
+import { GoogleCredit, PostcardImage, PostcardStamp, StopPhoto } from "../components/Photo";
 import { sceneFor } from "../lib/scene";
-import { FactList, SummaryTag, legText } from "../components/Trust";
+import { FactList, legText } from "../components/Trust";
 import { NavBar } from "../components/NavBar";
 import { generalBanner } from "../lib/general";
 
@@ -12,13 +12,12 @@ function Ticket({ stop, n, sample, onStamp }: { stop: Stop; n: number; sample: b
   const general = stop.candidateId.startsWith("gen-");
   return (
     <article className={`ticket${stop.stamped ? " stamped" : ""}`} aria-label={`Stop ${n}: ${stop.name}`}>
-      <StopPhoto photo={stop.photo} name={stop.name} />
+      <StopPhoto photo={stop.photo} name={stop.name} type={stop.type} />
       <div className="top">
         <div>
           <div className="eyebrow kind">{stop.type} · Stop {n}</div>
           <h3 className="serif">{stop.name}</h3>
         </div>
-        {!stop.photo?.name && <div className="badge" aria-hidden><TypeIcon type={stop.type} /></div>}
       </div>
       <div className="when">
         <span>{fmtTime(stop.start)}</span>
@@ -37,7 +36,6 @@ function Ticket({ stop, n, sample, onStamp }: { stop: Stop; n: number; sample: b
       <FactList facts={stop.facts} extra={stop.photo?.name && <GoogleCredit photo={stop.photo} className="" />} />
       <div className="foot">
         <div className="tags">
-          <SummaryTag facts={stop.facts} />
           {sample && <span className="tag est">Sample data</span>}
           {general && <span className="tag est">General stop</span>}
         </div>

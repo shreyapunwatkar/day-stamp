@@ -20,6 +20,9 @@
   --postcard: #f8f3e4;
   --postcard-ink: #22389a;
   --perf: rgba(30, 30, 50, 0.14);
+  /* Airmail edge on postcards and stop cards. */
+  --air-red: #d65a4a;
+  --air-blue: #2c4aa8;
   --track: rgba(255, 255, 255, 0.95);
   --shadow: 0 12px 32px rgba(52, 56, 110, 0.08);
   --dim: rgba(25, 26, 45, 0.45);
@@ -270,7 +273,10 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
   content: ""; position: absolute; inset: -3px; border: 4px dotted #fff; border-radius: 4px;
 }
 .stamp .art { width: 100%; height: 100%; border-radius: 2px; position: relative; overflow: hidden; display: grid; place-items: center; }
+.stamp .art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .stamp.s1 { width: 104px; height: 108px; transform: rotate(-6deg); }
+.photo-deco { position: absolute; top: 18px; right: 14px; z-index: 1; }
+.photo-deco .stamp { position: relative; }
 .stamp.s2 { width: 76px; height: 80px; transform: rotate(8deg); animation-delay: -2s; }
 .stamp.s3 { width: 92px; height: 112px; transform: rotate(5deg); animation-delay: -4s; }
 .stamp.s4 { width: 46px; height: 52px; transform: rotate(-4deg); animation-delay: -1s; padding: 4px; }
@@ -282,21 +288,20 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 [data-theme="dark"] .stamp::before, [data-theme="midnight"] .stamp::before { border-color: #e9e6db; }
 
 /* ---------- Postcard ---------- */
+/* A postcard: cream paper inside a red-and-blue airmail edge. */
+.postcard, .ticket {
+  border: 6px solid transparent;
+  background:
+    linear-gradient(var(--postcard), var(--postcard)) padding-box,
+    repeating-linear-gradient(-45deg, var(--air-red) 0 10px, var(--postcard) 10px 16px, var(--air-blue) 16px 26px, var(--postcard) 26px 32px) border-box;
+}
 .postcard {
   position: relative;
   margin: 0 -8px;
-  background: var(--postcard);
-  border-radius: 6px;
-  padding: 14px 14px 18px;
+  border-width: 7px;
+  border-radius: 12px;
+  padding: 12px 12px 16px;
   box-shadow: var(--shadow);
-}
-.postcard::before {
-  content: ""; position: absolute; inset: 0; border-radius: 6px; pointer-events: none;
-  background:
-    radial-gradient(circle at 50% 50%, var(--perf) 3.2px, transparent 3.8px) 0 0 / 16px 16px repeat-x,
-    radial-gradient(circle at 50% 50%, var(--perf) 3.2px, transparent 3.8px) 0 100% / 16px 16px repeat-x,
-    radial-gradient(circle at 50% 50%, var(--perf) 3.2px, transparent 3.8px) 0 0 / 16px 16px repeat-y,
-    radial-gradient(circle at 50% 50%, var(--perf) 3.2px, transparent 3.8px) 100% 0 / 16px 16px repeat-y;
 }
 /* 4:3, capped at about 40% of the screen height so the card never dominates. */
 .postcard .photo { position: relative; aspect-ratio: 4 / 3; max-height: 40dvh; width: 100%; border-radius: 3px; overflow: hidden; background: #cfe0ea; }
@@ -333,14 +338,14 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 .carousel::-webkit-scrollbar { display: none; }
 .ticket {
   position: relative; flex: none; width: 76%; scroll-snap-align: start; scroll-margin-left: 22px;
-  background: var(--card-strong); border: 1px solid var(--card-border);
-  border-radius: 22px; padding: 18px 18px 16px;
+  border-width: 5px; border-radius: 16px; padding: 14px 14px 14px;
   box-shadow: var(--shadow);
-  backdrop-filter: blur(var(--blur)); -webkit-backdrop-filter: blur(var(--blur));
 }
 .ticket .badge.photo-stamp { padding: 3px; background: #fff; outline: 2px dotted #fff; outline-offset: 1px; box-shadow: 0 4px 10px rgba(30,30,60,.15); transform: rotate(3deg); overflow: hidden; }
 .stop-photo { margin: -6px -6px 14px; height: 132px; border-radius: 16px; overflow: hidden; background: rgba(34, 56, 154, 0.08); }
-.stop-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.stop-photo { position: relative; }
+.stop-photo img, .stop-photo svg { width: 100%; height: 100%; object-fit: cover; display: block; }
+.stop-photo .art-label { position: absolute; left: 8px; bottom: 8px; padding: 2px 8px; border-radius: 999px; background: rgba(255,255,255,.75); color: #44475c; font-size: 10px; font-weight: 600; }
 .fact-extra { font-size: 11px; color: var(--ink-3); }
 .fact-extra a, .credits a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
 .credits { margin: 14px 4px 0; }
@@ -356,10 +361,10 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 .ticket .when { display: flex; gap: 8px; align-items: center; margin-top: 10px; font-size: 13px; font-weight: 600; }
 .ticket .when .dot { width: 4px; height: 4px; border-radius: 50%; background: var(--ink-3); }
 .ticket .reason { margin: 10px 0 0; font-size: 13px; line-height: 1.45; color: var(--ink-2); }
-.perf { position: relative; margin: 14px -18px; border-top: 2px dashed var(--perf); }
+.perf { position: relative; margin: 14px -14px; border-top: 2px dashed var(--perf); }
 .perf::before, .perf::after { content: ""; position: absolute; top: -10px; width: 18px; height: 18px; border-radius: 50%; background: var(--bg); }
-.perf::before { left: -10px; }
-.perf::after { right: -10px; }
+.perf::before { left: -14px; }
+.perf::after { right: -14px; }
 .fallback { font-size: 12.5px; line-height: 1.45; color: var(--ink-2); margin: 0; }
 .fallback + .fallback { margin-top: 6px; }
 .fallback b { color: var(--ink); font-weight: 600; }
@@ -468,7 +473,7 @@ details.facts-wrap summary { cursor: pointer; font-size: 12px; font-weight: 600;
 .notice { margin-top: 12px; padding: 10px 14px; border-radius: 16px; font-size: 12px; line-height: 1.45; background: var(--card); border: 1px solid var(--card-border); color: var(--ink-2); }
 .notice.err { background: #fde2e2; color: #9b1c1c; }
 [data-theme="dark"] .notice.err, [data-theme="midnight"] .notice.err { background: #4a1f24; color: #ffc2c2; }
-.toast { position: fixed; left: 50%; bottom: calc(170px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 60; background: var(--strong); color: var(--on-strong); padding: 12px 18px; border-radius: 999px; font-size: 13px; font-weight: 600; max-width: calc(100% - 40px); text-align: center; box-shadow: var(--shadow); animation: rise 0.2s ease; }
+.toast { position: fixed; left: 50%; top: calc(14px + env(safe-area-inset-top)); transform: translateX(-50%); z-index: 60; background: var(--strong); color: var(--on-strong); padding: 12px 18px; border-radius: 999px; font-size: 13px; font-weight: 600; max-width: calc(100% - 40px); text-align: center; box-shadow: var(--shadow); animation: rise 0.2s ease; }
 
 /* ---------- Sign-in ---------- */
 .divider { display: flex; align-items: center; gap: 12px; margin: 18px 0; font-size: 12px; color: var(--ink-3); }

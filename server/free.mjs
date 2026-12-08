@@ -107,6 +107,8 @@ export async function osmByKind(center, kind, radiusKm = 10, limit = 15) {
   const dist = (r) => km(center, { lat: Number(r.lat), lng: Number(r.lon) });
   return rows
     .filter((r) => r.name && r.name.trim().length > 1 && !/^(market|temple|restaurant|cafe|bar|beach|viewpoint)$/i.test(r.name.trim()))
+    // Names that are adverts rather than names: social handles, links, phone numbers, or very long.
+    .filter((r) => r.name.trim().length <= 48 && !/instagram|facebook|whats\s*app|https?:|www\.|@|\d{6,}/i.test(r.name))
     .sort((a, b) => dist(a) - dist(b))
     .map((r) => ({ kind, row: r }));
 }
@@ -199,13 +201,39 @@ export async function fetchCommonsImage(url) {
   return wikiQueue(() => fetch(url, { headers: { "User-Agent": UA } }));
 }
 
-/** The place's own photo, from its Wikipedia article. */
+/** Maps, flags, seals and logos aren't photos of the place. */
+const NOT_A_PHOTO = /(map|locator|location|flag|seal|logo|emblem|coat[_ ]of[_ ]arms|\.svg)/i;
+
+/**
+ * The lead photo of each Wikipedia article, by title (redirects followed).
+ * Returns title as asked -> Commons file name. Up to 50 titles per request.
+ */
+export async function wikiPhotosByTitle(titles) {
+  const out = new Map();
+  const list = [...new Set(titles.filter(Boolean))];
+  for (let i = 0; i < list.length; i += 50) {
+    const batch = list.slice(i, i + 50);
+    const j = await wikipedia({ titles: batch.join("|"), prop: "pageimages", piprop: "name", redirects: "1" });
+    // Follow "normalized" and "redirects" back to the title we asked for.
+    const back = new Map();
+    for (const n of j.query?.normalized ?? []) back.set(n.to, n.from);
+    for (const r of j.query?.redirects ?? []) back.set(r.to, back.get(r.from) ?? r.from);
+    for (const p of j.query?.pages ?? []) {
+      if (!p.pageimage || NOT_A_PHOTO.test(p.pageimage)) continue;
+      out.set(back.get(p.title) ?? p.title, p.pageimage.replace(/ /g, "_"));
+    }
+  }
+  return out;
+}
+
+/** The place's own photo: the town's article first, then the article OpenStreetMap links (often the district). */
 export async function cityPhotoFree(where) {
-  const title = where.wikipedia?.startsWith("en:") ? where.wikipedia.slice(3) : where.label;
-  const j = await wikipedia({ titles: title, prop: "pageimages", piprop: "name", redirects: "1" });
-  const file = j.query?.pages?.[0]?.pageimage;
+  const linked = where.wikipedia?.startsWith("en:") ? where.wikipedia.slice(3) : undefined;
+  const titles = [where.label, linked].filter(Boolean);
+  const files = await wikiPhotosByTitle(titles);
+  const file = titles.map((t) => files.get(t)).find(Boolean);
   if (!file) return undefined;
-  return (await commonsCredits([file])).get(file.replace(/ /g, "_"));
+  return (await commonsCredits([file])).get(file);
 }
 
 // ---------- shaping candidates for the planner ----------
@@ -377,7 +405,16 @@ export async function freeCandidates({ where, moods }) {
   const picked = sights.slice(0, 30);
   // Enough food for a week of lunches and breaks; fewer of the other kinds so they don't crowd out the sights.
   const places = osm.flatMap((list) => list.slice(0, ["restaurant", "cafe"].includes(list[0]?.kind) ? 25 : 8));
-  const files = [...picked.map((x) => x.p.pageimage), ...places.map((x) => osmPhotoFile(x.row))];
+  // Places with no photo of their own on OpenStreetMap: the photo of their Wikipedia article, if they have one
+  // (the article OpenStreetMap links; for beaches, viewpoints and markets also an article with the same name).
+  const articleOf = (x) => {
+    const w = x.row.extratags?.wikipedia;
+    if (typeof w === "string" && w.startsWith("en:")) return w.slice(3);
+    return ["beach", "viewpoint", "market"].includes(x.kind) ? x.row.name?.trim() : undefined;
+  };
+  const byTitle = await wikiPhotosByTitle(places.filter((x) => !osmPhotoFile(x.row)).map(articleOf)).catch(() => { partial = true; return new Map(); });
+  const photoOf = (x) => osmPhotoFile(x.row) ?? byTitle.get(articleOf(x));
+  const files = [...picked.map((x) => x.p.pageimage), ...places.map(photoOf)];
   const credits = await commonsCredits(files).catch(() => { partial = true; return new Map(); });
   const out = [];
   const seen = new Set();
@@ -389,7 +426,7 @@ export async function freeCandidates({ where, moods }) {
   };
   for (const { p, rule } of picked) add(fromWiki(p, rule, where.label, p.pageimage ? credits.get(p.pageimage.replace(/ /g, "_")) : undefined));
   for (const x of places) {
-    const file = osmPhotoFile(x.row);
+    const file = photoOf(x);
     add(fromOsm(x, where.label, file ? credits.get(file) : undefined));
   }
   return { candidates: out, partial };
