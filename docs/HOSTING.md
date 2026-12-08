@@ -78,7 +78,9 @@ firebase apps:sdkconfig WEB <web-app-id> --project "$PROJECT_ID"  # prints apiKe
 ```
 Put those four values into `.env.production` as `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN` (use `PROJECT_ID.firebaseapp.com` until the domain is connected), `VITE_FIREBASE_PROJECT_ID` and `VITE_FIREBASE_APP_ID`. Git ignores `.env.production`.
 
-**4. Maps key, straight into Secret Manager** (the key is never printed or saved to a file)
+**Map data: free by default.** With `MAPS_PROVIDER=free` (the default) the server uses OpenStreetMap, Wikipedia and Wikimedia Commons: no key, no Maps bill, and steps 4 and 5 can be skipped (drop `--set-secrets` in step 6 and add `MAPS_PROVIDER=free,FREE_MAPS_CONTACT=<your site or email>` to `--set-env-vars`). Follow steps 4 and 5 only to use Google instead (`MAPS_PROVIDER=google`), which needs billing on the project.
+
+**4. Maps key, straight into Secret Manager** (Google only; the key is never printed or saved to a file)
 ```bash
 gcloud services api-keys create --display-name="Day Plan server (Maps)" --project "$PROJECT_ID" \
   --api-target=service=places.googleapis.com \
@@ -104,9 +106,9 @@ gcloud run deploy day-plan --source . --region "$REGION" --project "$PROJECT_ID"
   --service-account "day-plan-api@$PROJECT_ID.iam.gserviceaccount.com" \
   --allow-unauthenticated --max-instances 3 --memory 512Mi \
   --set-secrets GOOGLE_MAPS_API_KEY=GOOGLE_MAPS_API_KEY:latest \
-  --set-env-vars RATE_LIMIT_PER_MIN=60,TRUST_PROXY_HOPS=1,CACHE_TTL_HOURS=24,PHOTO_CACHE_HOURS=24,CACHE_DIR=/tmp/day-plan-cache
+  --set-env-vars MAPS_PROVIDER=google,RATE_LIMIT_PER_MIN=60,TRUST_PROXY_HOPS=1,CACHE_TTL_HOURS=24,PHOTO_CACHE_HOURS=24,CACHE_DIR=/tmp/day-plan-cache
 curl -s "$(gcloud run services describe day-plan --region "$REGION" --project "$PROJECT_ID" --format='value(status.url)')/api/health"
-# expect {"maps":true}
+# expect {"maps":true,"source":"google"} (or "free" with the free provider)
 ```
 `CACHE_DIR=/tmp/...` because the container runs as a non-root user and its app folder is read-only. On Cloud Run `/tmp` uses the instance's memory and is lost when the instance stops, which is fine for a cache.
 
@@ -125,7 +127,7 @@ firebase hosting:channel:deploy preview --expires 7d --project "$PROJECT_ID"   #
 sed -i "s|^VITE_FIREBASE_AUTH_DOMAIN=.*|VITE_FIREBASE_AUTH_DOMAIN=$DOMAIN|" .env.production   # sign-in on your own domain
 npm run build && npm run check:build
 firebase deploy --only hosting --project "$PROJECT_ID"
-curl -s "https://$DOMAIN/api/health"   # expect {"maps":true}: Hosting → Cloud Run works
+curl -s "https://$DOMAIN/api/health"   # expect {"maps":true,"source":"google"} (or "free" with the free provider): Hosting → Cloud Run works
 ```
 
 **9. Limits on spending**

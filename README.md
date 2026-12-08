@@ -10,7 +10,7 @@ A mobile-first web app (390 px wide) that plans city days for a traveller: welco
 4. `npm run dev`
 5. Open **http://localhost:5173** in your browser. To see it at phone size, open the browser's developer tools and pick a phone view (390 × 844).
 
-With no `.env`, the app runs on the Goa and Jaipur samples (other places get a general plan), and you sign in with a name as a guest. "Continue with Google" stays off until the Firebase config is added. Stop it with Ctrl+C.
+With no `.env`, the app uses free live map data (OpenStreetMap + Wikipedia, no key) for any place, and you sign in with a name as a guest. It needs the internet for that; offline, Goa and Jaipur fall back to their samples and other places get a general plan. "Continue with Google" stays off until the Firebase config is added. Stop it with Ctrl+C.
 
 ## One-file preview (no server, no keys)
 
@@ -34,7 +34,9 @@ With no keys, the app runs on the stored **Goa** and **Jaipur** samples. Any oth
 
 | Variable | Where | What |
 | --- | --- | --- |
-| `GOOGLE_MAPS_API_KEY` | server | Places API (New), Routes API and Maps Static API. Read only by the server (Secret Manager on Cloud Run); never sent to the browser. |
+| `MAPS_PROVIDER` | server | `free` (default: OpenStreetMap + Wikipedia + Wikimedia Commons, no key), `google`, or `off`. |
+| `FREE_MAPS_CONTACT` | server | Optional contact for the free services' usage policies (sent only to them). |
+| `GOOGLE_MAPS_API_KEY` | server | Only with `MAPS_PROVIDER=google`. Places API (New), Routes API and Maps Static API. Read only by the server (Secret Manager on Cloud Run); never sent to the browser. |
 | `CACHE_TTL_HOURS` | server | Cache lifetime for Google responses (default 24). Memory + `.cache/` on disk. |
 | `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_APP_ID` | browser | Firebase web config (public by design). In Firebase, turn on the Google sign-in provider (v1 is Google-only). Deploy `firestore.rules` so each user can read and write only `users/{uid}/plans/*`. |
 
@@ -76,7 +78,8 @@ Each mood is shown only where the place has that feature (`src/lib/moods.ts`):
 
 - **Postcard:** a photo shipped with the app for that place (`src/data/photos.ts`, files in `public/photos/`) comes first, then the Google Places photo, and the drawn illustration only when there is no photo.
 - **Stamps:** each stop's stamp shows the stop's Google photo, or the stop's letter when there is none. The postcard gets a corner stamp only when the place has a stamp photo.
-- **Google photos:** only with the Maps key. The server fetches the image with the key and serves the bytes from `/api/photo`, cached on disk and in the browser for `PHOTO_CACHE_HOURS` (default 24). The browser never calls Google or hotlinks a Google URL; without a key `/api/photo` answers 404. Every Google photo shows "Photo: Google" and the photographer, linked when Google gives a link.
+- **Free map data (default):** the server finds the place and food, markets, bars, beaches and viewpoints with OpenStreetMap Nominatim (at most one request a second, as its policy asks), and the well-known sights with Wikipedia's nearby search and "Tourist attractions in …" lists. Moods are offered from what is actually there (`/api/features`). Photos are freely licensed Wikimedia Commons images, fetched and cached by the server like Google's, each shown with its author and licence; plans built from this data show "Map data © OpenStreetMap contributors". There is no route service, so travel times stay estimates. Answers are cached for `CACHE_TTL_HOURS`; if a free service is busy, the plan is built from what came back and that answer isn't cached.
+- **Google photos:** only with `MAPS_PROVIDER=google` and the Maps key. The server fetches the image with the key and serves the bytes from `/api/photo`, cached on disk and in the browser for `PHOTO_CACHE_HOURS` (default 24). The browser never calls Google or hotlinks a Google URL; without a key `/api/photo` answers 404. Every Google photo shows "Photo: Google" and the photographer, linked when Google gives a link.
 
 ## General plans
 

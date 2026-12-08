@@ -60,7 +60,8 @@ export function moodsFor(place: string, { live }: { live: boolean }): Mood[] {
 }
 
 /** The moods to offer when changing an existing plan, from where its data came from. */
-export function moodsForPlan(plan: Pick<Plan, "origin" | "placeLabel" | "input">): Mood[] {
+export function moodsForPlan(plan: Pick<Plan, "origin" | "placeLabel" | "input" | "offers">): Mood[] {
+  if (plan.offers?.length) return plan.offers;
   if (plan.origin === "sample") return moodsFor(plan.placeLabel, { live: false });
   if (plan.origin === "general") return BASIC_MOODS;
   return moodsFor(plan.input.place, { live: true });

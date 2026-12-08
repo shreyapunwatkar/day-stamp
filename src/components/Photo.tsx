@@ -156,8 +156,22 @@ export function DrawnScene({ scene }: { scene: Scene }) {
   return <S />;
 }
 
-/** Google asks for "Google" plus the photo's author, linked when there is a link. */
+/**
+ * The photo's credit. Google asks for "Google" plus the author, linked when there is a link.
+ * A Wikimedia Commons photo shows its author and licence, linked to its Commons page.
+ */
 export function GoogleCredit({ photo, className = "credit" }: { photo: PlacePhotoRef; className?: string }) {
+  if (photo.source === "commons") {
+    const who = photo.credit || "Wikimedia Commons";
+    return (
+      <span className={className}>
+        Photo:{" "}
+        {photo.creditUri ? <a href={photo.creditUri} target="_blank" rel="noopener noreferrer">{who}</a> : who}
+        {photo.license && `, ${photo.license}`}
+        {photo.credit && " · Wikimedia Commons"}
+      </span>
+    );
+  }
   return (
     <span className={className}>
       Photo: Google

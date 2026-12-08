@@ -1,5 +1,5 @@
-// Build a plan from live Google data when available, else from the stored samples.
-import { DataUnavailable, cityPhoto, geocode, getCandidates, getLegs, mapsAvailable, type LegReq } from "./api";
+// Build a plan from live map data when available (free OpenStreetMap + Wikipedia, or Google), else from the stored samples.
+import { DataUnavailable, cityPhoto, geocode, getCandidates, getLegs, mapsSource, placeFeatures, type LegReq } from "./api";
 import { buildPlan, dayStartMinutes, retime } from "./planner";
 import { findSampleCity } from "../data/sample";
 import { generalDayOf, generalPool, guessKind, type PlaceKind } from "./general";
@@ -19,30 +19,45 @@ export async function generatePlan(raw: TripInput, onStep: (i: number) => void =
   const place = input.place.trim();
   if (!place) throw new DataUnavailable("Type a place first.", "bad_request");
   onStep(0);
-  const live = await mapsAvailable();
+  const source = await mapsSource();
+  const live = !!source;
   const sample = findSampleCity(place);
   // Only moods this place offers (no Beach for Jaipur; the basics only for a place with no data).
-  input.moods = keepAvailable(input.moods, moodsFor(place, { live }));
+  // With free map data, what the place actually has decides (beaches, forts, viewpoints, bars nearby).
+  let offers = moodsFor(place, { live });
+  if (source === "free" && !sample) {
+    try {
+      const f = await placeFeatures(place);
+      if (f.moods?.length) offers = f.moods;
+    } catch {}
+  }
+  input.moods = keepAvailable(input.moods, offers);
   const notices: string[] = [];
   let plan: Plan | undefined;
 
   if (live) {
     try {
       const r = await getCandidates(place, input.moods, input.hotel);
-      if (!r.candidates.length) throw new DataUnavailable(`Google found no places for ${place}.`, "no_places");
+      if (!r.candidates.length) throw new DataUnavailable(`No places found for ${place}.`, "no_places");
       onStep(1);
+      const open = r.source === "free" || source === "free";
+      if (open) {
+        notices.push("Places come from OpenStreetMap and Wikipedia, which are free. Opening hours are added by volunteers, so check anything marked Verify.");
+        if (r.partial) notices.push("A free map service was busy, so this plan may have fewer places than usual. Make the plan again later for more.");
+      }
       if (input.hotel && !r.hotel) notices.push(`We couldn't find "${input.hotel}" on the map, so each day starts at the first stop.`);
       plan = buildPlan(input, {
         pool: r.candidates, center: r.center, hotel: r.hotel, placeLabel: r.label,
-        origin: "google", notices, photo: r.photo,
+        origin: open ? "open" : "google", notices, photo: r.photo,
       });
+      if (open) plan = { ...plan, offers };
     } catch (e) {
       plan = undefined;
       if (!sample) {
-        notices.push(`Live Google data isn't available for this place (${(e as Error).message}).`);
+        notices.push(`Live map data isn't available for this place (${(e as Error).message}).`);
         return buildGeneralPlan(input, notices);
       }
-      notices.push(`Live Google data is unavailable (${(e as Error).message}), so this plan uses the stored sample for ${sample.label}.`);
+      notices.push(`Live map data is unavailable (${(e as Error).message}), so this plan uses the stored sample for ${sample.label}.`);
     }
   } else if (!sample) {
     onStep(1);
@@ -50,7 +65,7 @@ export async function generatePlan(raw: TripInput, onStep: (i: number) => void =
     onStep(3);
     return p;
   } else {
-    notices.push(`Google Maps isn't connected yet, so this plan uses the stored sample for ${sample.label}. Check every fact marked Verify.`);
+    notices.push(`Live map data isn't connected yet, so this plan uses the stored sample for ${sample.label}. Check every fact marked Verify.`);
   }
 
   if (!plan && sample) {
@@ -78,7 +93,8 @@ export async function generatePlan(raw: TripInput, onStep: (i: number) => void =
   if (!plan) throw new DataUnavailable("We couldn't build a plan right now.");
 
   onStep(2);
-  if (live) plan = await withGoogleLegs(plan);
+  // Only Google has a route service; with free data the travel times stay estimates.
+  if (source === "google") plan = await withGoogleLegs(plan);
   onStep(3);
   return plan;
 }

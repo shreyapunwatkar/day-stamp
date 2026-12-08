@@ -47,7 +47,7 @@ export const PRIVACY: LegalDoc = {
           "Guest name: kept in your browser's storage on this device, to greet you and keep your trips apart from other people's on the same device. It is not sent to us.",
           "Trips and settings (place, days, hours, moods, an optional hotel or area, the plan itself, stamps and your theme): kept in your browser's storage. If you sign in with Google, your trips are also stored in Google Cloud Firestore under your account, so you can open them on your other devices.",
           "Google account: when you sign in, Google shares your name, email address and profile picture with Firebase Authentication, the Google service we use for sign-in. The app shows your name. We don't use your email address for anything else and we don't send you email.",
-          "Place searches: when live map data is on, the place, the hotel or area and the moods you choose are sent to our server, which asks Google Maps Platform for places, routes and photos. Your name and account are not part of that request. Our server keeps Google's answers for up to 24 hours so repeat searches are faster; the cache is organised by search, not by person.",
+          "Place searches: when live map data is on, the place, the hotel or area and the moods you choose are sent to our server, which asks the map services for places, routes and photos: by default the free OpenStreetMap (Nominatim), Wikipedia and Wikimedia Commons services, or Google Maps Platform if the app is set up to use it. Your name and account are not part of that request. Our server keeps the answers for up to 24 hours so repeat searches are faster; the cache is organised by search, not by person.",
           `Technical logs: our hosting provider (${HOST}) and our server keep standard request logs, such as IP address, time and the address requested, to keep the service secure and fix faults. Our server logs only errors.`,
         ],
       }],
@@ -55,7 +55,7 @@ export const PRIVACY: LegalDoc = {
     {
       h: "Who else is involved",
       body: [
-        `Google provides sign-in (Firebase Authentication), account storage (Cloud Firestore) and map data (Google Maps Platform). ${HOST} hosts the app. They process data for us under their own terms. Google's privacy policy: ${GOOGLE_PRIVACY}`,
+        `Google provides sign-in (Firebase Authentication), account storage (Cloud Firestore) and, if the app is set up to use it, map data (Google Maps Platform). Free map data comes from the OpenStreetMap Foundation (Nominatim) and the Wikimedia Foundation (Wikipedia and Wikimedia Commons). ${HOST} hosts the app. They process data for us under their own terms. Google's privacy policy: ${GOOGLE_PRIVACY}`,
         "We don't sell personal data and don't share it with anyone else, unless the law requires us to.",
       ],
     },
@@ -125,12 +125,13 @@ export const TERMS: LegalDoc = {
     {
       h: "Fair use",
       body: [
-        "Don't misuse the service: no breaking the law, overloading or attacking it, scraping it, or using its server to get Google Maps data for other purposes. We may limit or suspend access that does.",
+        "Don't misuse the service: no breaking the law, overloading or attacking it, scraping it, or using its server to get map data for other purposes. We may limit or suspend access that does.",
       ],
     },
     {
-      h: "Google Maps content",
+      h: "Map content",
       body: [
+          "Free map data is © OpenStreetMap contributors, available under the Open Database Licence (https://www.openstreetmap.org/copyright). Sight descriptions come from Wikipedia. Photos from Wikimedia Commons belong to the people credited with them and are used under the licence shown next to each photo.",
         `Some places, photos and routes come from Google Maps. When you use them, you also agree to the Google Maps/Google Earth Additional Terms of Service (${MAPS_TERMS}) and the Google Privacy Policy (${GOOGLE_PRIVACY}). Photos belong to the people credited with them.`,
       ],
     },

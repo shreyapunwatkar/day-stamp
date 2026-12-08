@@ -1,5 +1,5 @@
 // Client for the Day Plan API. Responses are cached in sessionStorage too.
-import type { Candidate, LatLng, PlacePhotoRef } from "./types";
+import type { Candidate, LatLng, Mood, PlacePhotoRef } from "./types";
 
 export class DataUnavailable extends Error {
   constructor(message: string, public code: string = "maps_unavailable") {
@@ -23,15 +23,24 @@ async function call<T>(url: string, init?: RequestInit, cacheKey?: string): Prom
   }
   const body = await r.json().catch(() => ({}));
   if (!r.ok) throw new DataUnavailable(body.message || "Live map data is unavailable right now.", body.error || "upstream_error");
-  if (k) {
+  // A partial answer (a free map service was busy) isn't kept, so the next try asks again.
+  if (k && !(body as { partial?: boolean }).partial) {
     try { sessionStorage.setItem(k, JSON.stringify(body)); } catch {}
   }
   return body as T;
 }
 
-let health: Promise<boolean> | undefined;
-export const mapsAvailable = () =>
-  (health ??= call<{ maps: boolean }>("/api/health").then((h) => h?.maps === true).catch(() => false));
+/** Where live map data comes from: "free" (OpenStreetMap + Wikipedia), "google", or undefined when it is off. */
+export type MapsSource = "free" | "google";
+let health: Promise<{ maps: boolean; source?: MapsSource }> | undefined;
+const healthInfo = () => (health ??= call<{ maps: boolean; source?: MapsSource }>("/api/health").catch(() => ({ maps: false })));
+export const mapsAvailable = () => healthInfo().then((h) => h?.maps === true);
+export const mapsSource = (): Promise<MapsSource | undefined> =>
+  healthInfo().then((h) => (h?.maps === true ? (h.source === "free" ? "free" : "google") : undefined));
+
+/** The moods a place offers, from what is actually there (free map data). null: the server has no answer. */
+export const placeFeatures = (place: string) =>
+  call<{ label?: string; moods: Mood[] | null; partial?: boolean }>(`/api/features?place=${encodeURIComponent(place)}`, undefined, `feat:${place.trim().toLowerCase()}`);
 
 export interface CandidatesResponse {
   label: string;
@@ -39,6 +48,9 @@ export interface CandidatesResponse {
   hotel?: LatLng & { label: string };
   candidates: Candidate[];
   photo?: PlacePhotoRef;
+  source?: MapsSource;
+  /** A free service was busy, so there may be fewer places than usual. */
+  partial?: boolean;
 }
 
 export const getCandidates = (place: string, moods: string[], hotel?: string) => {

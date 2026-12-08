@@ -1,4 +1,4 @@
-// The Maps server with no key: it says so, and never calls Google.
+// The Maps server set to Google but with no key: it says so, and never calls Google.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { AddressInfo } from "node:net";
 import type { Server } from "node:http";
@@ -10,6 +10,7 @@ let base = "";
 
 beforeAll(async () => {
   delete process.env.GOOGLE_MAPS_API_KEY;
+  process.env.MAPS_PROVIDER = "google";
   globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
     if (url.startsWith(base)) return realFetch(input, init);
@@ -22,7 +23,7 @@ beforeAll(async () => {
 });
 afterAll(() => { server?.close(); globalThis.fetch = realFetch; });
 
-describe("Maps server without a key", () => {
+describe("Maps server set to Google, without a key", () => {
   it("reports Maps off, answers 503 or 404, and never contacts Google", async () => {
     expect(await (await realFetch(`${base}/api/health`)).json()).toEqual({ maps: false });
     expect((await realFetch(`${base}/api/geocode?q=Gokarna`)).status).toBe(503);

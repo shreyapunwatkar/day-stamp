@@ -63,7 +63,7 @@ export interface Candidate extends LatLng {
   photoName?: string;
   /** @deprecated older saved data. */
   photoCredit?: string;
-  origin: "sample" | "google" | "general";
+  origin: "sample" | "google" | "general" | "open";
 }
 
 export interface Leg {
@@ -121,6 +121,9 @@ export interface PlacePhotoRef {
   name: string;
   credit?: string;
   creditUri?: string;
+  /** "commons": a freely licensed Wikimedia Commons photo (shown with its licence). Absent: Google Places. */
+  source?: "google" | "commons";
+  license?: string;
 }
 
 export interface SavedNearby {
@@ -143,7 +146,10 @@ export interface Plan {
   hotel?: LatLng & { label: string };
   days: Day[];
   pool: Candidate[]; // every candidate considered, used for edits and fallbacks
-  origin: "sample" | "google" | "general";
+  /** "open": free map data (OpenStreetMap places, Wikipedia sights, Wikimedia Commons photos). */
+  origin: "sample" | "google" | "general" | "open";
+  /** The moods this place offers, when they came from the map data (see lib/moods.ts). */
+  offers?: Mood[];
   /** Set on a general plan: the place type it was built for, and whether that type was guessed from the name. */
   general?: { kind: "coastal" | "heritage" | "hill" | "city"; guessed: boolean };
   createdAt: string;

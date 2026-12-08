@@ -109,6 +109,13 @@ export function PlanScreen() {
         </section>
       )}
       {plan.notices.map((n, i) => <p key={i} className="notice" role="status">{n}</p>)}
+      {plan.origin === "open" && (
+        <p className="small muted attribution">
+          Map data ©{" "}
+          <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a>
+          {" "}· Sights: Wikipedia · Photos: Wikimedia Commons
+        </p>
+      )}
 
       <div className="stat-row">
         <span className="eyebrow">{d.stops.length} stop{d.stops.length === 1 ? "" : "s"} · {fmtTime(totals.start)}–{fmtTime(totals.end)}</span>

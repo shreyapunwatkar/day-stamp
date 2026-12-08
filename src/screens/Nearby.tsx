@@ -64,7 +64,7 @@ export function Nearby() {
           if (!off) setNotice(`Live nearby data is unavailable (${(e as Error).message}). Showing places from your plan's data.`);
         }
       } else if (!off) {
-        setNotice("Google Maps isn't connected yet. Showing places from your plan's stored data.");
+        setNotice("Live map data isn't connected yet. Showing places from your plan's stored data.");
       }
       if (off) return;
       const { items: list, farther } = fromPlanData(plan, anchor);

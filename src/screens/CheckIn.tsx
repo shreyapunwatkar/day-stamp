@@ -2,15 +2,15 @@ import { useEffect, useState } from "react";
 import { useApp } from "../store";
 import type { Stop } from "../lib/types";
 import { fmtTime } from "../lib/planner";
-import { mapsAvailable, staticMapUrl } from "../lib/api";
+import { mapsSource, staticMapUrl } from "../lib/api";
 import { legText } from "../components/Trust";
 import { NavBar } from "../components/NavBar";
 
-/** Small map for the Today screen only. Google static map when live, a schematic otherwise. */
+/** Small map for the Today screen only. A Google static map with Google data, a schematic otherwise. */
 function TodayMap({ stops, here }: { stops: Stop[]; here: number }) {
   const [live, setLive] = useState<boolean | null>(null);
   const [failed, setFailed] = useState(false);
-  useEffect(() => { void mapsAvailable().then(setLive); }, []);
+  useEffect(() => { void mapsSource().then((s) => setLive(s === "google")); }, []);
   if (!stops.length || live === null) return <div className="map" aria-hidden />;
 
   if (live && !failed) {

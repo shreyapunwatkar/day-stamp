@@ -514,3 +514,6 @@ details.facts-wrap summary { cursor: pointer; font-size: 12px; font-weight: 600;
 .brand { display: flex; align-items: center; gap: 12px; margin-bottom: 0; }
 .brand img { border-radius: 11px; box-shadow: 0 6px 16px rgba(20, 20, 50, 0.18); }
 .linkish.inline { display: inline-flex; align-items: center; min-height: 44px; margin: -12px 0; padding: 0 2px; font: inherit; font-weight: 600; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+/* Credit for free map data (OpenStreetMap asks for it wherever its data is shown). */
+.attribution { margin: 10px 4px 0; font-size: 11.5px; line-height: 1.45; }
+.attribution a { color: inherit; }

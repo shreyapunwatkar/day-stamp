@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { useApp } from "../store";
-import { mapsAvailable } from "../lib/api";
+import { mapsSource, placeFeatures, type MapsSource } from "../lib/api";
 import { findSampleCity } from "../data/sample";
-import { moodsFor } from "../lib/moods";
+import { BASIC_MOODS, moodsFor } from "../lib/moods";
 import { MOODS, type Mood } from "../lib/types";
 import { Stamp } from "../components/Stamps";
 import { NavBar } from "../components/NavBar";
@@ -11,12 +11,31 @@ export function Setup() {
   const { input, setInput, startPlan, setToast } = useApp();
   const place = input.place.trim();
   const fill = ((input.hours - 2) / 10) * 100;
-  const [live, setLive] = useState<boolean>();
-  useEffect(() => { let on = true; mapsAvailable().then((v) => on && setLive(v)); return () => { on = false; }; }, []);
-  // No sample and no Google: nothing is known about the place, so only the basic moods are offered.
+  // null while we ask the server; then "free", "google" or undefined (no live map data).
+  const [source, setSource] = useState<MapsSource | undefined | null>(null);
+  useEffect(() => { let on = true; mapsSource().then((v) => on && setSource(v)); return () => { on = false; }; }, []);
+  const live = source === null ? undefined : !!source;
+  // No sample and no live data: nothing is known about the place, so only the basic moods are offered.
   const general = !!place && live === false && !findSampleCity(place);
+  // With free map data, the moods come from what the place actually has (asked shortly after typing stops).
+  const lookUp = source === "free" && !!place && !findSampleCity(place);
+  const [feat, setFeat] = useState<{ place: string; moods: Mood[] | null }>();
+  useEffect(() => {
+    if (!lookUp) return;
+    let on = true;
+    const t = setTimeout(() => {
+      placeFeatures(place)
+        .then((f) => on && setFeat({ place, moods: f.moods }))
+        .catch(() => on && setFeat({ place, moods: null }));
+    }, 600);
+    return () => { on = false; clearTimeout(t); };
+  }, [lookUp, place]);
+  const known = feat?.place === place ? feat : undefined;
+  const checking = lookUp && !known;
   // Each mood shows only where the place has that feature (see lib/moods.ts).
-  const available = moodsFor(place, { live: live ?? false });
+  const available: Mood[] = lookUp
+    ? known?.moods ?? (known ? moodsFor(place, { live: true }) : BASIC_MOODS)
+    : moodsFor(place, { live: live ?? false });
   const shown = MOODS.filter((m) => available.includes(m.id));
 
   const toggleMood = (m: Mood) =>
@@ -93,6 +112,11 @@ export function Setup() {
             </button>
           ))}
         </div>
+        {checking && (
+          <p className="small muted" style={{ margin: "6px 4px 0" }} aria-live="polite">
+            Checking what {place.split(",")[0]} has…
+          </p>
+        )}
         {general && (
           <p className="small muted" style={{ margin: "6px 4px 0" }}>
             We have no place data for {place.split(",")[0]} yet, so only these moods are offered.

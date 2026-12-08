@@ -1,5 +1,9 @@
-// Day Plan API: a thin, cached proxy to Google Maps Platform.
-// The key is read from the environment and never sent to the browser.
+// Day Plan API: a thin, cached proxy for map data.
+// Two providers (MAPS_PROVIDER):
+//   free   (default) OpenStreetMap + Wikipedia + Wikimedia Commons. No key, no bill. See free.mjs.
+//   google Google Maps Platform. Needs GOOGLE_MAPS_API_KEY and billing on the Google Cloud project.
+//   off    no live data: the app uses its samples and general plans.
+// Either way the browser only talks to /api; keys never leave this server.
 import "dotenv/config";
 import express from "express";
 import { createHash } from "node:crypto";
@@ -8,12 +12,21 @@ import { existsSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildCandidates, photoInfo } from "./candidates.mjs";
+import {
+  cityPhotoFree, commonsThumbUrl, fetchCommonsImage, freeCandidates, freeFeatures, freeGeocode, freeNearby,
+} from "./free.mjs";
 
 // The Maps key. Locally it comes from the server's environment (.env, never committed).
 // On Cloud Run it comes from Secret Manager: `--set-secrets GOOGLE_MAPS_API_KEY=GOOGLE_MAPS_API_KEY:latest`
 // puts the secret into this same variable, so the code is identical. The browser never sees it:
 // every Google request below is made here, with the key in the X-Goog-Api-Key header.
 const KEY = process.env.GOOGLE_MAPS_API_KEY?.trim();
+const PROVIDER = ["free", "google", "off"].includes(String(process.env.MAPS_PROVIDER).trim().toLowerCase())
+  ? String(process.env.MAPS_PROVIDER).trim().toLowerCase()
+  : "free";
+const FREE = PROVIDER === "free";
+/** Whether live map data is on: always for the free provider, with a key for Google. */
+const LIVE = FREE || (PROVIDER === "google" && !!KEY);
 const PORT = Number(process.env.API_PORT || process.env.PORT || 8787);
 const TTL_MS = Number(process.env.CACHE_TTL_HOURS || 24) * 3600 * 1000;
 const root = path.dirname(fileURLToPath(import.meta.url));
@@ -62,6 +75,8 @@ async function cached(key, fn) {
     }
   } catch {}
   const value = await fn();
+  // A partial answer (a free service was busy) is used once but not kept, so the next search tries again.
+  if (value && typeof value === "object" && value.partial) return value;
   const entry = { at: Date.now(), value };
   mem.set(key, entry);
   if (mem.size > 2000) mem.delete(mem.keys().next().value);
@@ -82,6 +97,8 @@ class Unavailable extends Error {
 }
 
 function requireKey() {
+  if (PROVIDER === "off") throw new Unavailable("Live map data is turned off on this server (MAPS_PROVIDER=off).");
+  if (PROVIDER !== "google") throw new Unavailable("This needs Google Maps, which this server doesn't use (MAPS_PROVIDER isn't google).");
   if (!KEY) throw new Unavailable("Live map data isn't set up on this server yet (GOOGLE_MAPS_API_KEY is missing).");
 }
 
@@ -91,7 +108,7 @@ const route = (fn) => async (req, res) => {
   } catch (e) {
     const status = e.status || 502;
     if (status >= 500) console.warn("[api]", req.path, e.message);
-    res.status(status).json({ error: e.code || "upstream_error", message: e.status ? e.message : "Google Maps didn't answer. Try again in a minute." });
+    res.status(status).json({ error: e.code || "upstream_error", message: e.status ? e.message : "The map service didn't answer. Try again in a minute." });
   }
 };
 
@@ -126,8 +143,14 @@ export async function textSearch(textQuery, center, max = 8) {
   });
 }
 
-// Finding the place itself uses Places Text Search too, so the key travels only in a header.
+// Finding the place: Nominatim for the free provider, Places Text Search for Google.
 async function geocode(q) {
+  if (FREE) return cached(`fgeo:${q.toLowerCase()}`, () => freeGeocode(q));
+  return googleGeocode(q);
+}
+
+// Places Text Search, so the key travels only in a header.
+async function googleGeocode(q) {
   return cached(`geo2:${q.toLowerCase()}`, async () => {
     const j = await google("https://places.googleapis.com/v1/places:searchText", {
       method: "POST",
@@ -144,8 +167,27 @@ async function geocode(q) {
   });
 }
 
+/** The place's photo; null (kept) when it has none, a partial marker (not kept) when Wikimedia was busy. */
+async function freeCityPhoto(where) {
+  try {
+    return (await cityPhotoFree(where)) ?? null;
+  } catch {
+    return { partial: true };
+  }
+}
+
 // ---------- routes ----------
-app.get("/api/health", (_req, res) => res.json({ maps: !!KEY }));
+app.get("/api/health", (_req, res) => res.json({ maps: LIVE, source: LIVE ? PROVIDER : undefined }));
+
+// Which moods the place offers, from what is there (free provider). Google returns null: the app uses its own lists.
+app.get("/api/features", route(async (req) => {
+  const place = String(req.query.place || "").trim().slice(0, 120);
+  if (!place) throw new Unavailable("Type a place first.", 400, "bad_request");
+  if (!FREE) return { moods: null };
+  const where = await geocode(place);
+  const f = await cached(`ffeat:${where.lat.toFixed(3)},${where.lng.toFixed(3)}`, () => freeFeatures(where));
+  return { label: where.label, moods: f.moods, partial: f.partial || undefined };
+}));
 
 app.get("/api/geocode", route(async (req) => {
   const q = String(req.query.q || "").trim().slice(0, 120);
@@ -158,7 +200,25 @@ app.get("/api/candidates", route(async (req) => {
   const moods = String(req.query.moods || "").split(",").filter(Boolean);
   const hotel = String(req.query.hotel || "").trim().slice(0, 120);
   if (!place) throw new Unavailable("Type a place first.", 400, "bad_request");
+  if (PROVIDER === "off") requireKey();
   const where = await geocode(place);
+  if (FREE) {
+    let hotelAt;
+    if (hotel) {
+      try {
+        const h = await geocode(`${hotel}, ${where.label}`);
+        if (Math.abs(h.lat - where.lat) < 0.5 && Math.abs(h.lng - where.lng) < 0.5) hotelAt = { label: hotel, lat: h.lat, lng: h.lng };
+      } catch {}
+    }
+    const wanted = [...new Set(moods)].sort().join(",");
+    const { candidates, partial } = await cached(`fcand:${where.lat.toFixed(3)},${where.lng.toFixed(3)}:${wanted}`, () => freeCandidates({ where, moods }));
+    if (candidates.length < 3) throw new Unavailable(`OpenStreetMap and Wikipedia have too few places for ${where.label} to build a plan.`, 404, "not_found");
+    const photo = await cached(`fphoto:${where.label.toLowerCase()}`, () => freeCityPhoto(where));
+    return {
+      label: where.label, center: { lat: where.lat, lng: where.lng }, hotel: hotelAt, candidates, photo: photo?.name ? photo : undefined,
+      source: "free", partial: partial || undefined,
+    };
+  }
   let hotelAt;
   if (hotel) {
     try {
@@ -183,6 +243,12 @@ app.get("/api/candidates", route(async (req) => {
 
 app.get("/api/cityphoto", route(async (req) => {
   const q = String(req.query.q || "").trim().slice(0, 120);
+  if (FREE) {
+    const where = await geocode(q);
+    const p = await cached(`fphoto:${where.label.toLowerCase()}`, () => freeCityPhoto(where));
+    if (!p?.name) throw new Unavailable("No photo found.", 404, "not_found");
+    return p;
+  }
   const p = photoInfo((await textSearch(q, undefined, 1))[0]?.photos?.[0]);
   if (!p) throw new Unavailable("No photo found.", 404, "not_found");
   return p;
@@ -191,6 +257,8 @@ app.get("/api/cityphoto", route(async (req) => {
 const MODES = { walk: "WALK", drive: "DRIVE" };
 app.post("/api/legs", route(async (req) => {
   const legs = Array.isArray(req.body?.legs) ? req.body.legs.slice(0, 40) : [];
+  // The free provider has no route service: the app keeps its own estimates.
+  if (FREE) return { legs: legs.map(() => null) };
   const out = await Promise.all(legs.map(async (l) => {
     const mode = MODES[l.mode] ? l.mode : "drive";
     const k = `leg:${mode}:${[l.from.lat, l.from.lng, l.to.lat, l.to.lng].map((n) => Number(n).toFixed(4)).join(",")}`;
@@ -221,6 +289,7 @@ const NEARBY_TYPES = ["cafe", "restaurant", "bakery", "book_store", "market", "p
 app.get("/api/nearby", route(async (req) => {
   const lat = Number(req.query.lat), lng = Number(req.query.lng);
   if (!Number.isFinite(lat) || !Number.isFinite(lng)) throw new Unavailable("Bad location.", 400, "bad_request");
+  if (FREE) return { places: await cached(`fnear:${lat.toFixed(3)},${lng.toFixed(3)}`, () => freeNearby({ lat, lng })) };
   const places = await cached(`near:${lat.toFixed(4)},${lng.toFixed(4)}`, async () => {
     const j = await google("https://places.googleapis.com/v1/places:searchNearby", {
       method: "POST",
@@ -255,7 +324,7 @@ const PHOTO_WIDTHS = [160, 480, 900, 1200];
 const PHOTO_MAX_BYTES = 4 * 1024 * 1024;
 const photoMem = new Map(); // key -> { at, type, buf }
 
-async function photoBytes(name, w) {
+async function photoBytes(name, w, download = googlePhoto) {
   const k = `img:${name}:${w}`;
   const file = path.join(CACHE_DIR, createHash("sha1").update(k).digest("hex"));
   const fresh = (at) => Date.now() - at < PHOTO_TTL_MS;
@@ -269,7 +338,7 @@ async function photoBytes(name, w) {
       return entry;
     }
   } catch {}
-  const r = await fetch(`https://places.googleapis.com/v1/${name}/media?maxWidthPx=${w}`, { redirect: "follow", headers: { "X-Goog-Api-Key": KEY } });
+  const r = await download(name, w);
   const type = r.headers.get("content-type") || "";
   if (!r.ok || !/^image\/(jpeg|png|webp)$/.test(type.split(";")[0])) throw new Unavailable("Photo not available.", 502, "upstream");
   const buf = Buffer.from(await r.arrayBuffer());
@@ -287,14 +356,21 @@ async function photoBytes(name, w) {
   return entry;
 }
 
+const googlePhoto = (name, w) =>
+  fetch(`https://places.googleapis.com/v1/${name}/media?maxWidthPx=${w}`, { redirect: "follow", headers: { "X-Goog-Api-Key": KEY } });
+const commonsPhoto = async (name, w) => fetchCommonsImage(await commonsThumbUrl(name.slice("commons:".length), w));
+// A Commons file name: no slashes or control characters, an image extension, a sane length.
+const COMMONS_NAME = /^commons:[^/\\\u0000-\u001f]{1,200}\.(?:jpe?g|png|webp)$/i;
+
 app.get("/api/photo", async (req, res) => {
   try {
-    if (!KEY) throw new Unavailable("Maps is not connected.", 404, "no_key");
     const name = String(req.query.name || "");
-    if (!/^places\/[\w-]+\/photos\/[\w-]+$/.test(name)) throw new Unavailable("Bad photo name.", 400, "bad_request");
+    const isCommons = name.startsWith("commons:");
+    if (isCommons ? !COMMONS_NAME.test(name) : !/^places\/[\w-]+\/photos\/[\w-]+$/.test(name)) throw new Unavailable("Bad photo name.", 400, "bad_request");
+    if (isCommons ? PROVIDER === "off" : PROVIDER !== "google" || !KEY) throw new Unavailable("Maps is not connected.", 404, "no_key");
     const asked = Number(req.query.w) || 900;
     const w = PHOTO_WIDTHS.find((x) => x >= asked) ?? PHOTO_WIDTHS.at(-1);
-    const p = await photoBytes(name, w);
+    const p = await photoBytes(name, w, isCommons ? commonsPhoto : googlePhoto);
     res.set("Content-Type", p.type).set("Cache-Control", `public, max-age=${Math.floor(PHOTO_TTL_MS / 1000)}`).send(p.buf);
   } catch (e) {
     res.status(e.status || 502).end();
@@ -337,6 +413,9 @@ if (process.env.NODE_ENV === "production" && existsSync(dist)) {
 // Listen only when run directly (npm run dev / npm start / Cloud Run), not when a test imports the app.
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   app.listen(PORT, () => {
-    console.log(`[api] http://localhost:${PORT}  live maps: ${KEY ? "on" : "off (set GOOGLE_MAPS_API_KEY)"}`);
+    const how = PROVIDER === "free" ? "on (free: OpenStreetMap + Wikipedia, no key needed)"
+      : PROVIDER === "google" ? (KEY ? "on (Google Maps)" : "off (MAPS_PROVIDER=google but GOOGLE_MAPS_API_KEY is missing)")
+      : "off (MAPS_PROVIDER=off)";
+    console.log(`[api] http://localhost:${PORT}  live maps: ${how}`);
   });
 }

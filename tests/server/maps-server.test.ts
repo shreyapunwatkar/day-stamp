@@ -18,6 +18,7 @@ const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4]);
 
 beforeAll(async () => {
   process.env.GOOGLE_MAPS_API_KEY = KEY;
+  process.env.MAPS_PROVIDER = "google";
   process.env.RATE_LIMIT_PER_MIN = "5";
   process.env.CACHE_DIR = cacheDir;
   // Stand-in for Google: record each request and answer like the real API would.
@@ -47,7 +48,7 @@ describe("Maps server with a key", () => {
   it("says Maps is connected, without revealing the key", async () => {
     const r = await get("/api/health", "10.0.0.1");
     const body = await r.text();
-    expect(JSON.parse(body)).toEqual({ maps: true });
+    expect(JSON.parse(body)).toEqual({ maps: true, source: "google" });
     expect(body).not.toContain(KEY);
   });
 
