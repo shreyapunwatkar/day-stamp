@@ -12,6 +12,10 @@ A mobile-first web app (390 px wide) that plans city days for a traveller: welco
 
 With no `.env`, the app runs on the Goa and Jaipur samples (other places get a general plan), and you sign in with a name as a guest. "Continue with Google" stays off until the Firebase config is added. Stop it with Ctrl+C.
 
+## One-file preview (no server, no keys)
+
+`npm run build:single` writes `release/day-plan.html`: the whole app in one file, with the icon and fonts embedded. Double-click it, or publish it as a preview. It runs on the Goa and Jaipur samples (other places get a general plan) with the guest sign-in. The script refuses to write the file if a key, an `.env` value or a Firebase config would be inside. Where the browser blocks storage (some preview viewers), trips last only while the page is open.
+
 ## Run it
 
 ```bash

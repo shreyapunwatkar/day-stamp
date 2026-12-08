@@ -10,7 +10,8 @@
     "test": "vitest run",
     "typecheck": "tsc -b",
     "test:rules": "npx --yes firebase-tools@15.38.1 emulators:exec --project demo-day-plan --only firestore \"vitest run --config vitest.rules.config.ts\"",
-    "check:build": "node --env-file-if-exists=.env --env-file-if-exists=.env.production scripts/check-build.mjs dist"
+    "check:build": "node --env-file-if-exists=.env --env-file-if-exists=.env.production scripts/check-build.mjs dist",
+    "build:single": "npm run build && node scripts/build-single-file.mjs release/day-plan.html"
   },
   "dependencies": {
     "dotenv": "^18.0.10",
