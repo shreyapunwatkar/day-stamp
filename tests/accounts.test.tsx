@@ -93,4 +93,20 @@ describe("Google account and guest name keep their own trips", () => {
     expect(await profileTrips()).toEqual(["Goa"]);
     expect([...fake.state.db.get("g-shreya")!.keys()]).toEqual([jaipur.id]); // the account's trips untouched
   });
+
+  it("signing out clears the New trip form, so the next person doesn't see the last place typed", async () => {
+    localStorage.setItem("dp.input", JSON.stringify({ place: "himachal", days: 3, hours: 6, hotel: "Hotel Snow", moods: ["sights"] }));
+    render(<App />);
+    await userEvent.click(await screen.findByRole("button", { name: "Profile", exact: true } as never));
+    await userEvent.click(screen.getByRole("button", { name: /^sign out$/i }));
+    await userEvent.click(await screen.findByRole("button", { name: "Sign out and delete trips" }));
+    const saved = JSON.parse(localStorage.getItem("dp.input") ?? "{}");
+    expect(saved).toMatchObject({ place: "", hotel: "", days: 2, moods: ["slow-food"] });
+    await userEvent.type(await screen.findByLabelText(/your name/i), "Asha");
+    await userEvent.click(screen.getByRole("button", { name: /continue as guest/i }));
+    const plan = screen.queryByRole("button", { name: /plan a new trip/i });
+    if (plan) await userEvent.click(plan);
+    expect((await screen.findByLabelText(/type a place/i) as HTMLInputElement).value).toBe("");
+    expect(document.body.textContent).not.toMatch(/himachal|Hotel Snow/i);
+  });
 });

@@ -371,8 +371,11 @@ function useAppState() {
     setUser(null);
     clearGuest(deviceStore);
     setGuest(null);
+    // The half-filled New trip form belongs to the person signing out: the next person starts blank.
+    setInputState(DEFAULT_INPUT);
+    try { sessionStorage.clear(); } catch {}
     setToast(deleteTrips ? "Signed out. Trips on this device were deleted." : "Signed out. Trips on this device were kept.");
-  }, [user, guestPlans, plan]);
+  }, [user]);
 
   /** This person's trips on this device, which sign-out asks about. */
   const deviceTrips = guestPlans.length + (plan && !guestPlans.some((p) => p.id === plan.id) ? 1 : 0);
