@@ -59,6 +59,8 @@ const LUNCH_UNTIL = 14 * 60 + 30;
 const DINNER_FROM = 19 * 60;
 
 export function dayStartMinutes(input: TripInput): number {
+  // The start time the person chose. Trips saved before there was a choice fall back to the old guess.
+  if (typeof input.start === "number") return input.start;
   if (input.moods.includes("nightlife")) {
     // End the day at night: work back from about 11 pm.
     return Math.min(16 * 60, Math.max(9 * 60, 23 * 60 - input.hours * 60));
@@ -190,7 +192,9 @@ function planOneDay(input: TripInput, ctx: PlanContext, used: Set<string>, dayIn
       p = choose((c) => c.meal === "lunch", true) ?? choose((c) => c.type === "food" && c.meal !== "dinner", true);
       if (p) hadLunch = true;
     } else if (!hadDinner && t >= (pool[0]?.origin === "general" ? 18 * 60 : DINNER_FROM) && end - t >= 60) {
-      p = choose((c) => c.meal === "dinner" || (c.type === "food" && c.slot === "evening"), true);
+      // A dinner place first; else any restaurant (free map data marks restaurants as lunch places).
+      p = choose((c) => c.meal === "dinner" || (c.type === "food" && c.slot === "evening"), true) ??
+        choose((c) => c.type === "food" && c.meal === "lunch", true);
       if (p) hadDinner = true;
     }
     if (!p) {

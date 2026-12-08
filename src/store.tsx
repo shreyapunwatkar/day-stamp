@@ -26,7 +26,7 @@ const SCREENS: Screen[] = ["welcome", "home", "profile", "setup", "generating", 
 /** Screens anyone may open, signed in or not. Every other screen needs an account or a guest name. */
 const OPEN_SCREENS: Screen[] = ["welcome", "privacy", "terms", "offline"];
 
-const DEFAULT_INPUT: TripInput = { place: "", days: 2, hours: 6, hotel: "", moods: ["slow-food"] };
+const DEFAULT_INPUT: TripInput = { place: "", days: 2, hours: 8, start: 9 * 60, hotel: "", moods: ["slow-food"] };
 
 function load<T>(k: string, fallback: T): T {
   try {

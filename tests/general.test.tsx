@@ -77,10 +77,10 @@ describe("general plans", () => {
     expect(fort).toContain("A fort");
   });
 
-  it("can't place a hotel without map data, and says so", () => {
+  it("doesn't use a hotel without map data, and adds no extra note about it", () => {
     const p = buildGeneralPlan(input("Bengaluru", { hotel: "Indiranagar" }));
     expect(p.hotel).toBeUndefined();
-    expect(p.notices.join(" ")).toMatch(/can't place "Indiranagar"/);
+    expect(p.notices).toEqual([]);
     expect(JSON.stringify(p.days)).not.toMatch(/Indiranagar/);
   });
 
@@ -124,7 +124,7 @@ describe("general plans", () => {
     const p = await generatePlan(input("Bengaluru"));
     expect(p.origin).toBe("general");
     expect(p.general).toEqual({ kind: "city", guessed: true });
-    expect(generalBanner("coastal")).toBe("This is a general plan for a coastal town. Real places and hours aren't checked yet.");
+    expect(generalBanner("coastal")).toBe("General plan for a coastal town: the free map has few places here, so stops are ideas, not real places.");
   });
 
   it("Goa and Jaipur still use their sample plans", async () => {
@@ -147,7 +147,7 @@ describe("general plans on screen", () => {
 
     await userEvent.click(screen.getByRole("button", { name: /plan bengaluru/i }));
     const banner = await screen.findByRole("status", { name: /general plan/i }, { timeout: 3000 });
-    expect(banner.textContent).toBe("This is a general plan for a city. Real places and hours aren't checked yet.");
+    expect(banner.textContent).toBe("General plan for a city: the free map has few places here, so stops are ideas, not real places.");
     expect(screen.queryByRole("combobox")).toBeNull();
     expect(screen.queryByRole("alert")).toBeNull();
     expect(screen.getByRole("heading", { name: /postcard from bengaluru/i })).toBeTruthy();

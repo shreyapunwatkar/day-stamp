@@ -11,7 +11,14 @@ export const STEPS = ["Finding places", "Checking hours and dates", "Working out
 
 /** Keep only the fields the planner uses (drops a start city or "Who's going?" stored by older versions). */
 export function cleanInput(i: TripInput): TripInput {
-  return { place: i.place, days: i.days, hours: i.hours, hotel: i.hotel, moods: normalizeMoods(i.moods) };
+  const start = typeof i.start === "number" && i.start >= 0 && i.start < 24 * 60 ? Math.round(i.start / 30) * 30 : undefined;
+  const out: TripInput = { place: i.place, days: i.days, hours: i.hours, hotel: i.hotel, moods: normalizeMoods(i.moods) };
+  if (start !== undefined) {
+    out.start = start;
+    // The day can't run past midnight.
+    out.hours = Math.min(i.hours, (24 * 60 - start) / 60);
+  }
+  return out;
 }
 
 export async function generatePlan(raw: TripInput, onStep: (i: number) => void = () => {}): Promise<Plan> {
@@ -43,7 +50,7 @@ export async function generatePlan(raw: TripInput, onStep: (i: number) => void =
       const open = r.source === "free" || source === "free";
       // Where the data comes from is in the small credit line under the plan; only a busy service needs a note.
       if (open && r.partial) notices.push("A free map service was busy, so this plan may have fewer places than usual. Make the plan again later for more.");
-      if (input.hotel && !r.hotel) notices.push(`We couldn't find "${input.hotel}" on the map, so each day starts at the first stop.`);
+      if (input.hotel && !r.hotel) notices.push(`Couldn't find "${input.hotel}" on the map, so days start at the first stop.`);
       plan = buildPlan(input, {
         pool: r.candidates, center: r.center, hotel: r.hotel, placeLabel: r.label,
         origin: open ? "open" : "google", notices, photo: r.photo,
@@ -51,10 +58,8 @@ export async function generatePlan(raw: TripInput, onStep: (i: number) => void =
       if (open) plan = { ...plan, offers };
     } catch (e) {
       plan = undefined;
-      if (!sample) {
-        notices.push(`Live map data isn't available for this place (${(e as Error).message}).`);
-        return buildGeneralPlan(input, notices);
-      }
+      // Too few mapped places (or the map service is down): a general plan, whose one banner says so.
+      if (!sample) return buildGeneralPlan(input, notices);
       notices.push(`Live map data is unavailable (${(e as Error).message}), so this plan uses the stored sample for ${sample.label}.`);
     }
   } else if (!sample) {
@@ -112,8 +117,8 @@ export function buildGeneralPlan(input: TripInput, notices: string[] = [], kindO
   const guessed = !kindOverride;
   // Nothing is known about the place's features, so only the basic moods apply.
   input = { ...input, moods: keepAvailable(input.moods, BASIC_MOODS) };
+  // Only the banner: a general plan has no map, so the hotel simply isn't used, without a separate note.
   const n = [...notices];
-  if (input.hotel?.trim()) n.push(`We can't place "${input.hotel.trim()}" without map data, so each day starts at the first stop.`);
   return buildPlan(input, {
     pool: generalPool(kind, input.days),
     center: { lat: 0, lng: 0 },

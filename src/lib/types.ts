@@ -110,7 +110,10 @@ export interface Day {
 export interface TripInput {
   place: string;
   days: number;
+  /** Length of each day, in hours (end time minus start time). */
   hours: number;
+  /** Start time each day, in minutes after midnight (540 = 9:00). Older trips have none. */
+  start?: number;
   hotel?: string;
   moods: Mood[];
 }

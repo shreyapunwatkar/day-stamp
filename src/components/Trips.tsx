@@ -2,9 +2,12 @@ import { useState } from "react";
 import { useApp } from "../store";
 import type { Plan } from "../lib/types";
 import { TripThumb } from "./Photo";
+import { fmtTime } from "../lib/planner";
 
 const tripLine = (p: Plan) =>
-  `${p.days.length} day${p.days.length === 1 ? "" : "s"} · ${p.input.hours} h a day`;
+  `${p.days.length} day${p.days.length === 1 ? "" : "s"} · ${typeof p.input.start === "number"
+    ? `${fmtTime(p.input.start)}–${fmtTime(p.input.start + p.input.hours * 60)}`
+    : `${p.input.hours} h a day`}`;
 
 const label = (p: Plan) => (
   <span className="name">

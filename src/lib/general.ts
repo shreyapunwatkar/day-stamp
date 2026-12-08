@@ -157,4 +157,4 @@ export function generalPool(kind: PlaceKind, days: number): Candidate[] {
 
 
 export const generalBanner = (kind: PlaceKind) =>
-  `This is a general plan for ${kindInfo(kind).noun}. Real places and hours aren't checked yet.`;
+  `General plan for ${kindInfo(kind).noun}: the free map has few places here, so stops are ideas, not real places.`;
