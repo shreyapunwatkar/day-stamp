@@ -145,7 +145,7 @@ export async function textSearch(textQuery, center, max = 8) {
 
 // Finding the place: Nominatim for the free provider, Places Text Search for Google.
 async function geocode(q) {
-  if (FREE) return cached(`fgeo:${q.toLowerCase()}`, () => freeGeocode(q));
+  if (FREE) return cached(`fgeo2:${q.toLowerCase()}`, () => freeGeocode(q));
   return googleGeocode(q);
 }
 
@@ -211,7 +211,7 @@ app.get("/api/candidates", route(async (req) => {
       } catch {}
     }
     const wanted = [...new Set(moods)].sort().join(",");
-    const { candidates, partial } = await cached(`fcand2:${where.lat.toFixed(3)},${where.lng.toFixed(3)}:${wanted}`, () => freeCandidates({ where, moods }));
+    const { candidates, partial } = await cached(`fcand3:${where.lat.toFixed(3)},${where.lng.toFixed(3)}:${wanted}`, () => freeCandidates({ where, moods }));
     if (candidates.length < 3) throw new Unavailable(`OpenStreetMap and Wikipedia have too few places for ${where.label} to build a plan.`, 404, "not_found");
     const photo = await cached(`fphoto2:${where.label.toLowerCase()}`, () => freeCityPhoto(where));
     return {
@@ -321,6 +321,8 @@ app.get("/api/nearby", route(async (req) => {
 // Images are cached on disk and in the browser for PHOTO_CACHE_HOURS (default 24).
 const PHOTO_TTL_MS = Number(process.env.PHOTO_CACHE_HOURS ?? 24) * 3600 * 1000;
 const PHOTO_WIDTHS = [160, 480, 900, 1200];
+// Wikimedia serves its standard thumbnail sizes reliably and limits other sizes, so Commons photos use these.
+const COMMONS_WIDTHS = [120, 250, 330, 500, 960, 1280];
 const PHOTO_MAX_BYTES = 4 * 1024 * 1024;
 const photoMem = new Map(); // key -> { at, type, buf }
 
@@ -358,7 +360,8 @@ async function photoBytes(name, w, download = googlePhoto) {
 
 const googlePhoto = (name, w) =>
   fetch(`https://places.googleapis.com/v1/${name}/media?maxWidthPx=${w}`, { redirect: "follow", headers: { "X-Goog-Api-Key": KEY } });
-const commonsPhoto = async (name, w) => fetchCommonsImage(await commonsThumbUrl(name.slice("commons:".length), w));
+const commonsPhoto = async (name, w) =>
+  fetchCommonsImage(await cached(`thumb:${name}:${w}`, () => commonsThumbUrl(name.slice("commons:".length), w)));
 // A Commons file name: no slashes or control characters, an image extension, a sane length.
 const COMMONS_NAME = /^commons:[^/\\\u0000-\u001f]{1,200}\.(?:jpe?g|png|webp)$/i;
 
@@ -369,7 +372,8 @@ app.get("/api/photo", async (req, res) => {
     if (isCommons ? !COMMONS_NAME.test(name) : !/^places\/[\w-]+\/photos\/[\w-]+$/.test(name)) throw new Unavailable("Bad photo name.", 400, "bad_request");
     if (isCommons ? PROVIDER === "off" : PROVIDER !== "google" || !KEY) throw new Unavailable("Maps is not connected.", 404, "no_key");
     const asked = Number(req.query.w) || 900;
-    const w = PHOTO_WIDTHS.find((x) => x >= asked) ?? PHOTO_WIDTHS.at(-1);
+    const widths = isCommons ? COMMONS_WIDTHS : PHOTO_WIDTHS;
+    const w = widths.find((x) => x >= asked) ?? widths.at(-1);
     const p = await photoBytes(name, w, isCommons ? commonsPhoto : googlePhoto);
     res.set("Content-Type", p.type).set("Cache-Control", `public, max-age=${Math.floor(PHOTO_TTL_MS / 1000)}`).send(p.buf);
   } catch (e) {

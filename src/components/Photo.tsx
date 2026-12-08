@@ -208,7 +208,7 @@ export function PostcardImage({ photo, scene, place }: { photo?: PlacePhotoRef; 
   if (photo?.name && !failed.google) {
     return (
       <>
-        <img src={photoUrl(photo.name, 900)} alt={`Photo of ${place}`} onError={() => setFailed((f) => ({ ...f, google: true }))} />
+        <img src={photoUrl(photo.name, photo.source === "commons" ? 960 : 900)} alt={`Photo of ${place}`} onError={() => setFailed((f) => ({ ...f, google: true }))} />
         {/* Google asks for its credit on the photo. A Commons photo is credited at the bottom of the plan. */}
         {photo.source !== "commons" && <GoogleCredit photo={photo} />}
       </>
@@ -331,10 +331,20 @@ export function StopArt({ type, beach = false }: { type: "sight" | "food" | "vie
 /** A stop's photo, across the top of its card. Nothing when there is no photo (the card shows an icon instead). */
 export function StopPhoto({ photo, name, type }: { photo?: PlacePhotoRef; name: string; type: "sight" | "food" | "view" | "walk" }) {
   const [failed, setFailed] = useState(false);
-  if (!photo?.name || failed) return <StopArt type={type} beach={/beach|chowpatty|\bsea\b/i.test(name)} />;
+  const [loaded, setLoaded] = useState(false);
+  const beach = /beach|chowpatty|\bsea\b/i.test(name);
+  if (!photo?.name || failed) return <StopArt type={type} beach={beach} />;
+  // The drawing shows while the photo loads, so the card never has an empty box.
   return (
     <div className="stop-photo">
-      <img src={photoUrl(photo.name, 640)} alt={`Photo of ${name}`} loading="lazy" onError={() => setFailed(true)} />
+      {!loaded && <StopArt type={type} beach={beach} />}
+      <img
+        className={loaded ? "on" : "loading"}
+        src={photoUrl(photo.name, 500)}
+        alt={`Photo of ${name}`}
+        onLoad={() => setLoaded(true)}
+        onError={() => setFailed(true)}
+      />
     </div>
   );
 }

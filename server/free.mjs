@@ -69,8 +69,26 @@ const commons = (params) =>
   getJson(`https://commons.wikimedia.org/w/api.php?${new URLSearchParams({ action: "query", format: "json", formatversion: "2", ...params })}`, "Wikimedia Commons", wikiQueue);
 
 // ---------- finding the place ----------
+const AREA_TYPES = new Set(["country", "state", "state_district", "region", "county", "province"]);
+const TOWN_TYPES = new Set(["city", "town", "village", "hamlet", "municipality", "suburb"]);
+
+/**
+ * The best match: Nominatim's first answer, unless that is a state or district and a city or town
+ * with the same name is also listed ("Puducherry" the territory is centred near Karaikal, 130 km
+ * from Puducherry the city).
+ */
+export function pickPlace(rows, q) {
+  const first = rows[0];
+  if (!first) return undefined;
+  const isArea = first.category === "boundary" && AREA_TYPES.has(first.addresstype ?? first.type);
+  if (!isArea) return first;
+  const name = String(q).split(",")[0].trim().toLowerCase();
+  const town = rows.find((r) => r.category === "place" && TOWN_TYPES.has(r.type) && String(r.name ?? "").toLowerCase() === name);
+  return town ?? first;
+}
+
 export async function freeGeocode(q) {
-  const [r] = await nominatim({ q, limit: "1", addressdetails: "1", extratags: "1" });
+  const r = pickPlace(await nominatim({ q, limit: "5", addressdetails: "1", extratags: "1" }), q);
   if (!r) throw new FreeMapError(`We couldn't find "${q}". Check the spelling or add the state or country.`, 404, "not_found");
   const a = r.address ?? {};
   const label = a.city || a.town || a.village || a.hamlet || a.suburb || r.name || q;
@@ -197,8 +215,18 @@ export async function commonsThumbUrl(file, width) {
   return url;
 }
 
+/** Download a Commons image. When Wikimedia is busy (429/503), wait as it asks and try up to twice more. */
 export async function fetchCommonsImage(url) {
-  return wikiQueue(() => fetch(url, { headers: { "User-Agent": UA } }));
+  return wikiQueue(async () => {
+    let r;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      r = await fetch(url, { headers: { "User-Agent": UA } });
+      if (r.status !== 429 && r.status !== 503) break;
+      const after = Math.min(5, Number(r.headers.get("retry-after")) || 2);
+      await new Promise((res) => setTimeout(res, after * 1000));
+    }
+    return r;
+  });
 }
 
 /** Maps, flags, seals and logos aren't photos of the place. */
@@ -421,6 +449,10 @@ export async function freeCandidates({ where, moods }) {
   const add = (c) => {
     const key = c.name.toLowerCase();
     if (seen.has(key)) return;
+    // The same place mapped twice under other names (a beach in English, Tamil and French):
+    // keep the first, which is the one with a Wikipedia article or the nearest.
+    const near = c.type === "view" ? 1 : 0.08;
+    if (out.some((o) => o.type === c.type && km(o, c) < near)) return;
     seen.add(key);
     out.push(c);
   };

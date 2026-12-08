@@ -224,3 +224,17 @@ describe("place names", () => {
     expect(re.test("Juhu Beach")).toBe(false);
   });
 });
+
+describe("finding the place", () => {
+  it("prefers the city to a state or district with the same name", async () => {
+    const { pickPlace } = await import("../../server/free.mjs");
+    const state = { category: "boundary", type: "administrative", addresstype: "state", name: "Puducherry", lat: "10.91" };
+    const city = { category: "place", type: "city", addresstype: "city", name: "Puducherry", lat: "11.93" };
+    expect(pickPlace([state, city], "Puducherry")).toBe(city);
+    expect(pickPlace([state, city], "puducherry, india")).toBe(city);
+    // A state with no city of that name stays the state (Goa); a city first stays first.
+    const goa = { category: "boundary", type: "administrative", addresstype: "state", name: "Goa" };
+    expect(pickPlace([goa, { category: "place", type: "town", name: "Panaji" }], "Goa")).toBe(goa);
+    expect(pickPlace([city, state], "Puducherry")).toBe(city);
+  });
+});
