@@ -69,7 +69,10 @@ describe("Google account and guest name keep their own trips", () => {
     await userEvent.click(screen.getByRole("button", { name: /^sign out$/i }));
     const ask = screen.queryByRole("button", { name: "Sign out, keep trips" });
     if (ask) await userEvent.click(ask);
-    await userEvent.click(await screen.findByRole("button", { name: /continue with google/i }));
+    // With sign-in set up, Google comes first and the guest form second.
+    const googleBtn = await screen.findByRole("button", { name: /continue with google/i });
+    expect(googleBtn.compareDocumentPosition(screen.getByRole("button", { name: /continue as guest/i })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await userEvent.click(googleBtn);
     expect(fake.api.signInGoogle).toHaveBeenCalledTimes(1);
 
     expect(await profileTrips()).toEqual(["Jaipur"]);

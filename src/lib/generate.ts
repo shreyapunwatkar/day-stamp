@@ -41,10 +41,8 @@ export async function generatePlan(raw: TripInput, onStep: (i: number) => void =
       if (!r.candidates.length) throw new DataUnavailable(`No places found for ${place}.`, "no_places");
       onStep(1);
       const open = r.source === "free" || source === "free";
-      if (open) {
-        notices.push("Places come from OpenStreetMap and Wikipedia, which are free. Opening hours are added by volunteers, so check anything marked Verify.");
-        if (r.partial) notices.push("A free map service was busy, so this plan may have fewer places than usual. Make the plan again later for more.");
-      }
+      // Where the data comes from is in the small credit line under the plan; only a busy service needs a note.
+      if (open && r.partial) notices.push("A free map service was busy, so this plan may have fewer places than usual. Make the plan again later for more.");
       if (input.hotel && !r.hotel) notices.push(`We couldn't find "${input.hotel}" on the map, so each day starts at the first stop.`);
       plan = buildPlan(input, {
         pool: r.candidates, center: r.center, hotel: r.hotel, placeLabel: r.label,

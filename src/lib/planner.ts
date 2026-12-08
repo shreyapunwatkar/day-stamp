@@ -124,7 +124,7 @@ export function planDays(input: TripInput, ctx: PlanContext): { days: Day[]; not
   const lunchSpan = dayStartMinutes(input) <= 13 * 60 && dayStartMinutes(input) + input.hours * 60 >= 13 * 60 + 30;
   const noLunch = lunchSpan ? days.filter((d) => d.stops.length > 1 && !d.stops.some((s) => s.type === "food" && s.meal !== "dinner")) : [];
   if (noLunch.length) {
-    notices.push(`No lunch stop on day ${noLunch.map((d) => d.index + 1).join(", ")}: we ran out of lunch places nearby. Use "Change it" to add a food stop.`);
+    notices.push(`Day ${noLunch.map((d) => d.index + 1).join(", ")} has no lunch stop nearby. Tap "Change it" to add one.`);
   }
   const thin = days.filter((d) => d.stops.length < 2).length;
   if (thin) {

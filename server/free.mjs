@@ -357,7 +357,7 @@ export async function freeCandidates({ where, moods }) {
     // If Wikipedia is busy, plan with OpenStreetMap places only, and don't keep that answer.
     sightsNear(where).catch(() => { partial = true; return []; }),
     // Beaches within about 8 km (Gokarna: Gokarna, Kudle, Om, Half Moon, Paradise), viewpoints 12, food 8.
-    ...kinds.map((k) => osmByKind(where, k, k === "viewpoint" ? 12 : 8).catch(() => { partial = true; return []; })),
+    ...kinds.map((k) => osmByKind(where, k, k === "viewpoint" ? 12 : 8, k === "restaurant" || k === "cafe" ? 30 : 15).catch(() => { partial = true; return []; })),
   ]);
 
   const picked = sights.slice(0, 30);
@@ -371,8 +371,8 @@ export async function freeCandidates({ where, moods }) {
     out.push(c);
   };
   for (const { p, rule } of picked) add(fromWiki(p, rule, where.label, p.pageimage ? credits.get(p.pageimage.replace(/ /g, "_")) : undefined));
-  // A few of each OpenStreetMap kind, so food doesn't crowd out the sights.
-  for (const list of osm) for (const x of list.slice(0, 8)) add(fromOsm(x, where.label));
+  // Enough food for a week of lunches and breaks; fewer of the other kinds so they don't crowd out the sights.
+  for (const list of osm) for (const x of list.slice(0, ["restaurant", "cafe"].includes(list[0]?.kind) ? 25 : 8)) add(fromOsm(x, where.label));
   return { candidates: out, partial };
 }
 

@@ -11,7 +11,10 @@ const GoogleLogo = () => (
   </svg>
 );
 
-/** First screen: Google sign-in on top, then a name-only guest option. */
+/**
+ * First screen: Google sign-in on top (only once it is set up), then a name-only guest option.
+ * Until Firebase is configured there is nothing to sign in to, so only the name box shows.
+ */
 export function Welcome() {
   const { onSignedIn, continueAsGuest, user, account, go, needConnection } = useApp();
   // A returning guest finds their name already filled in.
@@ -54,16 +57,15 @@ export function Welcome() {
       </p>
 
 
-      {!authConfigured && !user && (
-        <p className="notice" role="status">Google sign-in isn't connected yet. You can continue as a guest.</p>
+      {(authConfigured || user) && (
+        <>
+          <button className="btn block" style={{ marginTop: 16 }} disabled={busy} onClick={google}>
+            <GoogleLogo /> {busy ? "One moment…" : user ? `Continue as ${user.name.split(" ")[0]}` : "Continue with Google"}
+          </button>
+          {error && <p className="notice err" role="alert">{error}</p>}
+          <div className="divider">or</div>
+        </>
       )}
-
-      <button className="btn block" style={{ marginTop: 16 }} disabled={busy || (!authConfigured && !user)} onClick={google}>
-        <GoogleLogo /> {busy ? "One moment…" : user ? `Continue as ${user.name.split(" ")[0]}` : "Continue with Google"}
-      </button>
-      {error && <p className="notice err" role="alert">{error}</p>}
-
-      <div className="divider">or</div>
 
       {/* Guest: a name only. No email, no password, and nothing leaves this device. */}
       <form
@@ -89,14 +91,14 @@ export function Welcome() {
           />
         </label>
         {guestError && <p id="guest-error" className="notice err" role="alert">{guestError}</p>}
-        <button className="btn dark block" style={{ marginTop: 14, height: 60 }} type="submit">
+        <button className="btn dark block" style={{ marginTop: 14 }} type="submit">
           Continue as guest
         </button>
         <p id="guest-note" className="small muted" style={{ marginTop: 12 }}>
-          As a guest, your name and trips stay on this device.
+          Your name and trips stay on this device.
         </p>
       </form>
-      <p className="small muted" style={{ marginTop: 6 }}>With Google, your trips are private to you and open on any device.</p>
+      {authConfigured && <p className="small muted" style={{ marginTop: 6 }}>With Google, your trips are private to you and open on any device.</p>}
       <nav className="legal-links" aria-label="Legal">
         <button type="button" className="linkish" onClick={() => go("privacy")}>Privacy policy</button>
         <button type="button" className="linkish" onClick={() => go("terms")}>Terms of use</button>

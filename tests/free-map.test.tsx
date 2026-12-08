@@ -78,7 +78,7 @@ describe("free map data in the app", () => {
     expect(p.origin).toBe("open");
     expect(p.input.moods).toEqual(["heritage", "slow-food"]); // Pune has no beaches
     expect(moodsForPlan(p)).toContain("hills");
-    expect(p.notices.join(" ")).toMatch(/OpenStreetMap and Wikipedia/);
+    expect(p.notices).toEqual([]); // no box: the credit line under the plan says where the data comes from
     expect(p.days[0].stops.map((s) => s.name)).toContain("Shaniwar Wada");
     expect(calls.some((u) => u.startsWith("/api/legs"))).toBe(false);
     expect(calls.every((u) => u.startsWith("/api/"))).toBe(true); // the browser only talks to our server

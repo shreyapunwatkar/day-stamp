@@ -40,14 +40,16 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("first visit", () => {
-  it("opens on Welcome whatever the link, with Google first and a name-only guest form", () => {
+  it("opens on Welcome whatever the link, with a name-only guest form and no Google button until sign-in is set up", () => {
     for (const hash of ["", "#home", "#setup", "#plan", "#profile", "#signin"]) {
       location.hash = hash;
       render(<App />);
       expect(screen.getByRole("heading", { name: /plan a day/i })).toBeTruthy();
-      const google = screen.getByRole("button", { name: /continue with google/i });
-      const guest = screen.getByRole("button", { name: /continue as guest/i });
-      expect(google.compareDocumentPosition(guest) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      // Firebase isn't configured in tests: no Google button, no "isn't connected" box, no "or".
+      expect(screen.queryByRole("button", { name: /continue with google/i })).toBeNull();
+      expect(screen.queryByText(/sign-in isn't connected/i)).toBeNull();
+      expect(screen.queryByText(/^or$/)).toBeNull();
+      expect(screen.getByRole("button", { name: /continue as guest/i })).toBeTruthy();
       expect([...document.querySelectorAll("main input")].map((i) => (i as HTMLInputElement).type)).toEqual(["text"]);
       expect(document.querySelector('input[type="email"], input[type="password"], input[type="tel"]')).toBeNull();
       cleanup();
