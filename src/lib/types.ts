@@ -135,6 +135,9 @@ export interface SavedNearby {
   km: number;
   walkMinutes: number;
   nearStopId: string;
+  /** Where it is, for directions (older saved trips may not have it). */
+  lat?: number;
+  lng?: number;
 }
 
 /** Bump when stored plans must be rebuilt (e.g. wording rules changed). */

@@ -1,5 +1,6 @@
 import { useApp } from "../store";
-import { PhotoStamp } from "../components/Photo";
+import { StampSet } from "../components/Photo";
+import { Wordmark } from "../components/Wordmark";
 import { NavBar } from "../components/NavBar";
 
 /** Returning users open here. The one thing on Home is Plan a new trip; trips live in Profile. */
@@ -11,8 +12,8 @@ export function Home() {
     <main className="app has-tabs">
       {/* The one decorative element, top right, clear of the heading and every control. */}
       {/* A photo of the last trip's place (or a default place) as a stamp, top right. */}
-      <PhotoStamp place={(plan ?? savedPlans[0])?.placeLabel} photo={(plan ?? savedPlans[0])?.photo} />
-      <p className="eyebrow" style={{ marginTop: 34 }}>Day plan</p>
+      <StampSet />
+      <p className="brand" style={{ marginTop: 34 }}><img src="icon.svg" alt="" width={34} height={34} /><Wordmark size={19} /></p>
       <h1 className="display" style={{ margin: "34px 0 12px" }}>
         Welcome back, <em>{first}</em>
       </h1>

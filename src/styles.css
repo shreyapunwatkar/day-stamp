@@ -286,8 +286,11 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 .stamp .art { width: 100%; height: 100%; border-radius: 2px; position: relative; overflow: hidden; display: grid; place-items: center; }
 .stamp .art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .stamp.s1 { width: 104px; height: 108px; transform: rotate(-6deg); }
-.photo-deco { position: absolute; top: 18px; right: 14px; z-index: 1; }
-.photo-deco .stamp { position: relative; }
+.stamp-set { position: absolute; top: 14px; right: 10px; width: 150px; height: 112px; z-index: 1; }
+.stamp-set .stamp { width: 66px; height: 72px; }
+.stamp-set .n1 { right: 70px; top: 22px; transform: rotate(-9deg); animation-delay: -1s; }
+.stamp-set .n2 { right: 34px; top: 4px; transform: rotate(4deg); z-index: 2; animation-delay: -3s; }
+.stamp-set .n3 { right: 0; top: 30px; transform: rotate(12deg); animation-delay: -5s; }
 .stamp.s2 { width: 76px; height: 80px; transform: rotate(8deg); animation-delay: -2s; }
 .stamp.s3 { width: 92px; height: 112px; transform: rotate(5deg); animation-delay: -4s; }
 .stamp.s4 { width: 46px; height: 52px; transform: rotate(-4deg); animation-delay: -1s; padding: 4px; }
@@ -435,6 +438,24 @@ details.facts-wrap summary { cursor: pointer; font-size: 12px; font-weight: 600;
 .near-card .info { flex: 1; min-width: 0; }
 .near-card h3 { margin: 0; font-size: 15px; }
 .near-card p { margin: 4px 0 0; font-size: 12.5px; color: var(--ink-2); }
+.near-item .info h3 { margin: 4px 0 0; font-size: 16px; }
+.near-item .info p { margin: 4px 0 0; font-size: 12.5px; color: var(--ink-2); }
+.near-actions { display: flex; gap: 10px; margin-top: 14px; }
+.near-actions .btn { flex: 1; height: 44px; font-size: 14px; display: inline-flex; align-items: center; justify-content: center; text-decoration: none; color: inherit; }
+.near-actions .btn.dark { color: var(--on-strong); }
+.btn.saved { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
+.here-card { margin-bottom: 16px; border: 2px solid var(--accent); }
+.here-card h2 { margin: 4px 0 8px; font-size: 24px; font-weight: 400; }
+.here-card .next { margin: 0 0 2px; font-size: 14.5px; }
+.here-actions { display: flex; flex-direction: column; gap: 10px; margin-top: 14px; }
+.here-actions .btn { height: 50px; display: flex; align-items: center; justify-content: center; text-decoration: none; color: inherit; }
+.here-actions .btn.dark { color: var(--on-strong); }
+.ticket-photo { position: relative; }
+.here-badge { position: absolute; left: 10px; top: 10px; z-index: 2; background: var(--accent); color: var(--accent-ink); font-size: 12px; font-weight: 700; padding: 6px 10px; border-radius: 999px; box-shadow: var(--shadow); }
+.ticket.here { outline: 2px solid var(--accent); outline-offset: -2px; }
+.saved-row { display: flex; align-items: center; gap: 8px; }
+.saved-row .name { flex: 1; display: flex; flex-direction: column; gap: 2px; text-align: left; }
+.saved-row a.pill { text-decoration: none; color: inherit; display: inline-flex; align-items: center; }
 .save-btn { flex: none; width: 66px; height: 66px; border-radius: 50%; background: var(--strong); color: var(--on-strong); font-weight: 600; font-size: 13px; }
 .save-btn[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
 .bar { height: 6px; border-radius: 999px; background: var(--track); margin-top: 16px; overflow: hidden; }
@@ -545,6 +566,9 @@ details.facts-wrap summary { cursor: pointer; font-size: 12px; font-weight: 600;
 .status h1 { font-size: 26px; margin: 18px 0 8px; }
 .status p { margin: 0 8px 26px; font-size: 14px; }
 .brand { display: flex; align-items: center; gap: 12px; margin-bottom: 0; }
+.wordmark { font-weight: 800; letter-spacing: -0.03em; color: var(--ink); line-height: 1; }
+.wordmark .dot { color: #ff9f5a; }
+.wordmark em { font-family: "Instrument Serif", serif; font-weight: 400; font-style: italic; font-size: 1.14em; letter-spacing: 0; }
 .brand img { border-radius: 11px; box-shadow: 0 6px 16px rgba(20, 20, 50, 0.18); }
 .linkish.inline { display: inline-flex; align-items: center; min-height: 44px; margin: -12px 0; padding: 0 2px; font: inherit; font-weight: 600; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
 /* Credit for free map data (OpenStreetMap asks for it wherever its data is shown). */

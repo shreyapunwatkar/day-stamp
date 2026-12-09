@@ -7,6 +7,7 @@ import { fmtTime } from "../lib/planner";
 import { mapsSource, staticMapUrl } from "../lib/api";
 import { legText } from "../components/Trust";
 import { NavBar } from "../components/NavBar";
+import { directionsUrl } from "../lib/directions";
 
 /** Small map for the Today screen only. A Google static map with Google data, a schematic otherwise. */
 function TodayMap({ stops, here }: { stops: Stop[]; here: number }) {
@@ -52,43 +53,55 @@ export function CheckIn() {
   if (!plan) return null;
   const d = plan.days[Math.min(day, plan.days.length - 1)];
   const hereIdx = d.stops.findIndex((s) => s.id === plan.checkedInStopId);
-  const next = hereIdx >= 0 ? d.stops[hereIdx + 1] : undefined;
+  const here = hereIdx >= 0 ? d.stops[hereIdx] : undefined;
+  const next = here ? d.stops[hereIdx + 1] : undefined;
+  const real = plan.origin !== "general";
+  const pick = (id: string) => {
+    checkIn(id);
+    window.scrollTo?.({ top: 0, behavior: "smooth" });
+  };
 
   return (
     <main className="app has-tabs">
       <BackButton to="plan" label="Plan" />
-      <p className="eyebrow" style={{ margin: "18px 0 6px" }}>Where are you? · Day {d.index + 1}</p>
-      <h1 className="display inline" style={{ fontSize: 28 }}>Pick your <em>stop</em></h1>
-      <p className="small muted" style={{ margin: "8px 0 20px" }}>Tap the nearest stop. Nothing is tracked.</p>
+      <p className="eyebrow" style={{ margin: "18px 0 6px" }}>Day {d.index + 1} · check in</p>
+      <h1 className="display inline" style={{ fontSize: 28 }}>Where are you <em>now?</em></h1>
+      <p className="small muted" style={{ margin: "8px 0 18px" }}>
+        Tap the stop you're at. You'll see your next stop, the way there and places close by. Nothing is tracked.
+      </p>
 
-      <div role="radiogroup" aria-label="Nearest stop">
+      {here && (
+        <section className="glass card here-card" aria-live="polite" aria-label="You're here">
+          <div className="eyebrow">You're here</div>
+          <h2 className="serif">{here.name}</h2>
+          {next ? (
+            <>
+              <p className="next">Next: <b>{next.name}</b> at {fmtTime(next.start)}</p>
+              {next.leg && <p className="small muted" style={{ margin: 0 }}>{legText(next.leg)}</p>}
+            </>
+          ) : (
+            <p className="next">That's the last stop of the day. Nice work.</p>
+          )}
+          <TodayMap stops={d.stops} here={hereIdx} />
+          <div className="here-actions">
+            {next && real && (
+              <a className="btn dark" href={directionsUrl(next, here)} target="_blank" rel="noopener noreferrer">Directions to next stop</a>
+            )}
+            <button className="btn" onClick={() => go("nearby")}>Places nearby</button>
+          </div>
+        </section>
+      )}
+
+      <div role="radiogroup" aria-label="Stop you're at">
         {d.stops.map((s, i) => (
-          <button key={s.id} role="radio" aria-checked={s.id === plan.checkedInStopId} className="glass list-row" onClick={() => checkIn(s.id)}>
+          <button key={s.id} role="radio" aria-checked={s.id === plan.checkedInStopId} className="glass list-row" onClick={() => pick(s.id)}>
             <span className="radio" aria-hidden />
             <StopThumb photo={s.photo} type={s.type} />
             <span className="name">{s.name}</span>
-            <span className="meta">STOP {i + 1}</span>
+            <span className="meta">{i === hereIdx ? "HERE" : `${fmtTime(s.start)}`}</span>
           </button>
         ))}
       </div>
-
-      <section className="glass card" style={{ marginTop: 18 }} aria-live="polite">
-        <div className="eyebrow">Next leg</div>
-        {hereIdx < 0 ? (
-          <p className="small" style={{ margin: "8px 0 0" }}>Pick a stop to see the next leg.</p>
-        ) : next ? (
-          <>
-            <p style={{ margin: "8px 0 2px", fontWeight: 600 }}>{next.name} at {fmtTime(next.start)}</p>
-            {next.leg && <p className="small muted" style={{ margin: 0 }}>{legText(next.leg)}</p>}
-          </>
-        ) : (
-          <p className="small" style={{ margin: "8px 0 0" }}>That's the last stop of the day. Nice work.</p>
-        )}
-        <TodayMap stops={d.stops} here={hereIdx} />
-        {hereIdx >= 0 && (
-          <button className="btn block" style={{ marginTop: 14, height: 50 }} onClick={() => go("nearby")}>See what's nearby</button>
-        )}
-      </section>
       <NavBar />
     </main>
   );

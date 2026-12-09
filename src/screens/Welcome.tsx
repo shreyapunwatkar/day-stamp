@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import { useApp } from "../store";
+import { StampSet } from "../components/Photo";
+import { Wordmark } from "../components/Wordmark";
 import { authConfigured, redirectError, signInGoogle } from "../lib/firebase";
 
 const GoogleLogo = () => (
@@ -45,10 +47,11 @@ export function Welcome() {
   const guestLabel = authConfigured || user ? "Continue as guest" : "Start planning";
   return (
     <main className="app no-tabs welcome">
+      <StampSet />
       {/* The app's own icon, the same one on the home screen and in the browser tab. */}
       <p className="brand" style={{ marginTop: 34 }}>
         <img src="icon.svg" alt="" width={44} height={44} />
-        <span className="eyebrow">Day plan</span>
+        <Wordmark />
       </p>
 
       <h1 className="display" style={{ margin: "34px 0 10px" }}>

@@ -8,11 +8,12 @@ import { FactList, legText } from "../components/Trust";
 import { NavBar } from "../components/NavBar";
 import { generalBanner } from "../lib/general";
 import { placePhoto } from "../lib/api";
+import { directionsUrl } from "../lib/directions";
 
 /** Stops already looked up this session, found or not, so a miss isn't asked again. */
 const tried = new Set<string>();
 
-function Ticket({ stop, n, sample, onStamp, findPhoto }: { stop: Stop; n: number; sample: boolean; onStamp: () => void; findPhoto: boolean }) {
+function Ticket({ stop, n, sample, onStamp, findPhoto, here }: { stop: Stop; n: number; sample: boolean; onStamp: () => void; findPhoto: boolean; here?: boolean }) {
   const general = stop.candidateId.startsWith("gen-");
   const { attachPhoto } = useApp();
   // A stop from free map data with no photo: look for a free photo taken at the spot, once.
@@ -28,8 +29,11 @@ function Ticket({ stop, n, sample, onStamp, findPhoto }: { stop: Stop; n: number
       .catch((e: { code?: string }) => { if (e?.code !== "not_found") tried.delete(key); });
   }, [findPhoto, general, has, id, lat, lng, name, type, attachPhoto]);
   return (
-    <article className={`ticket${stop.stamped ? " stamped" : ""}`} aria-label={`Stop ${n}: ${stop.name}`}>
-      <StopPhoto photo={stop.photo} name={stop.name} type={stop.type} />
+    <article className={`ticket${stop.stamped ? " stamped" : ""}${here ? " here" : ""}`} aria-label={`Stop ${n}: ${stop.name}${here ? ", you're here" : ""}`}>
+      <div className="ticket-photo">
+        <StopPhoto photo={stop.photo} name={stop.name} type={stop.type} />
+        {here && <span className="here-badge">You're here</span>}
+      </div>
       <div className="top">
         <div>
           <div className="eyebrow kind">{stop.type} · Stop {n}</div>
@@ -65,7 +69,7 @@ function Ticket({ stop, n, sample, onStamp, findPhoto }: { stop: Stop; n: number
 }
 
 export function PlanScreen() {
-  const { plan, day, setDay, stopIdx, setStopIdx, toggleStamp, go, setSheet, newTrip } = useApp();
+  const { plan, day, setDay, stopIdx, setStopIdx, toggleStamp, toggleNearby, go, setSheet, newTrip } = useApp();
   const scroller = useRef<HTMLDivElement>(null);
 
   // Keep the visible card in sync with the stop the sheet edits.
@@ -83,7 +87,15 @@ export function PlanScreen() {
     return () => el.removeEventListener("scroll", onScroll);
   }, [setStopIdx, day]);
 
-  useEffect(() => { scroller.current?.scrollTo({ left: 0 }); setStopIdx(0); }, [day, setStopIdx]);
+  // Open on the stop you checked in at, if it's on this day; else on the first stop.
+  const hereId = plan?.checkedInStopId;
+  useEffect(() => {
+    const el = scroller.current;
+    const cards = el ? [...el.querySelectorAll<HTMLElement>(".ticket")] : [];
+    const i = Math.max(0, cards.findIndex((c) => c.classList.contains("here")));
+    el?.scrollTo?.({ left: i ? cards[i].offsetLeft - 22 : 0 });
+    setStopIdx(i);
+  }, [day, hereId, setStopIdx]);
 
   if (!plan) return null;
   const d = plan.days[Math.min(day, plan.days.length - 1)];
@@ -151,7 +163,7 @@ export function PlanScreen() {
                   )}
                 </div>
               )}
-              <Ticket stop={s} n={i + 1} sample={plan.origin === "sample"} findPhoto={plan.origin === "open"} onStamp={() => toggleStamp(s.id)} />
+              <Ticket stop={s} n={i + 1} here={s.id === plan.checkedInStopId} sample={plan.origin === "sample"} findPhoto={plan.origin === "open"} onStamp={() => toggleStamp(s.id)} />
             </div>
           ))}
           <div style={{ flex: "none", width: 1 }} />
@@ -164,6 +176,26 @@ export function PlanScreen() {
         <button className="btn" onClick={() => go("checkin")}>I'm at a stop</button>
         <button className="btn dark" onClick={() => setSheet(true)} disabled={!d.stops.length}>Change it</button>
       </div>
+      {plan.savedNearby.length > 0 && (
+        <section className="saved-places" aria-label="Saved places">
+          <div className="eyebrow" style={{ margin: "22px 2px 8px" }}>Saved places ({plan.savedNearby.length})</div>
+          {plan.savedNearby.map((n) => {
+            const near = plan.days.flatMap((x) => x.stops).find((x) => x.id === n.nearStopId);
+            return (
+              <div key={n.id} className="glass list-row saved-row">
+                <span className="name">
+                  {n.name}
+                  <span className="small muted">{near ? `Near ${near.name} · ` : ""}{n.km} km</span>
+                </span>
+                {n.lat != null && n.lng != null && (
+                  <a className="pill small" href={directionsUrl({ lat: n.lat, lng: n.lng })} target="_blank" rel="noopener noreferrer" aria-label={`Directions to ${n.name}`}>Go</a>
+                )}
+                <button className="pill small" aria-label={`Remove ${n.name}`} onClick={() => toggleNearby(n)}>Remove</button>
+              </div>
+            );
+          })}
+        </section>
+      )}
       {plan.origin === "open" && (
         <details className="credits">
           <summary>Credits</summary>

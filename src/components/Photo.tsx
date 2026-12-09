@@ -1,5 +1,5 @@
 import { useEffect, useId, useState, type ReactNode } from "react";
-import { cityPhoto, photoUrl } from "../lib/api";
+import { photoUrl } from "../lib/api";
 import { SCENE_LABEL, type Scene } from "../lib/scene";
 import type { PlacePhotoRef } from "../lib/types";
 import { localPhotos } from "../data/photos";
@@ -371,36 +371,19 @@ export function StopStamp({ photo, letter }: { photo?: PlacePhotoRef; letter: st
   return <div className="badge" aria-hidden>{letter}</div>;
 }
 
-/** Where the corner stamp's photo comes from when there is no trip yet. */
-export const DEFAULT_STAMP_PLACE = "Jaipur";
-
 /**
- * The corner stamp on Home and Setup: a real photo of the place (the typed place, else the last trip,
- * else a default place), from the map service. The drawn stamp shows only when no photo loads.
+ * Three stamps in the corner of Welcome, Home and Setup. Always the same three photos, which ship
+ * with the app: they don't change as a place is typed, and never show an empty frame.
  */
-export function PhotoStamp({ place, photo }: { place?: string; photo?: PlacePhotoRef }) {
-  const [found, setFound] = useState<PlacePhotoRef>();
-  const [failed, setFailed] = useState<string>();
-  const q = (place?.trim() || DEFAULT_STAMP_PLACE).slice(0, 80);
-  // A photo that ships with the app (Goa, Jaipur) needs no lookup.
-  const shipped = localPhotos(q).stamp ?? localPhotos(q).postcard;
-  useEffect(() => {
-    if (photo?.name || shipped) return;
-    let on = true;
-    const t = setTimeout(() => {
-      cityPhoto(q).then((p) => on && setFound(p?.name ? p : undefined)).catch(() => on && setFound(undefined));
-    }, 600);
-    return () => { on = false; clearTimeout(t); };
-  }, [q, photo?.name, shipped]);
-  const use = photo?.name ? photo : shipped ? { name: `local:${shipped.src}` } : found;
-  const credit = use?.source === "commons" ? `Photo: ${use.credit ?? "Wikimedia Commons"}${use.license ? `, ${use.license}` : ""} · Wikimedia Commons` : undefined;
+const STAMP_SET = [
+  { src: "photos/sample/city-jaipur.jpg", kind: "sun" as const },
+  { src: "photos/sample/city-goa.jpg", kind: "wave" as const },
+  { src: "photos/sample/ga-bomjesus.jpg", kind: "hills" as const },
+];
+export function StampSet() {
   return (
-    <div className="deco photo-deco" title={credit}>
-      <Stamp
-        kind="hills"
-        size="s2"
-        photo={use?.name && failed !== use.name ? { src: photoUrl(use.name, 240), onError: () => setFailed(use.name) } : undefined}
-      />
+    <div className="deco stamp-set" aria-hidden>
+      {STAMP_SET.map((p, i) => <Stamp key={p.src} kind={p.kind} size="s2" className={`n${i + 1}`} photo={{ src: p.src }} />)}
     </div>
   );
 }

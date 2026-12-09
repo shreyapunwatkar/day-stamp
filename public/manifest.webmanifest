@@ -1,6 +1,6 @@
 {
-  "name": "Day Plan",
-  "short_name": "Day Plan",
+  "name": "day.stamp",
+  "short_name": "day.stamp",
   "description": "Plan a day that fits: stops with times, rain options and a short-on-time version.",
   "start_url": "./#home",
   "scope": "./",

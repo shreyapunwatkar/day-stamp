@@ -6,7 +6,7 @@ import { mapsSource, placeFeatures, type MapsSource } from "../lib/api";
 import { findSampleCity } from "../data/sample";
 import { BASIC_MOODS, moodsFor } from "../lib/moods";
 import { MOODS, type Mood } from "../lib/types";
-import { PhotoStamp } from "../components/Photo";
+import { StampSet } from "../components/Photo";
 import { NavBar } from "../components/NavBar";
 
 export { clock } from "../components/DayTimes";
@@ -50,7 +50,7 @@ export function Setup() {
     <main className="app has-tabs">
       {/* The one decorative element, top right, clear of the heading and the form. */}
       {/* The typed place's photo as a stamp (a default place before anything is typed). */}
-      <PhotoStamp place={place} />
+      <StampSet />
       <BackButton to="home" label="Home" />
       <p className="eyebrow" style={{ marginTop: 14 }}>New trip</p>
       <h1 className="display" style={{ margin: "26px 0 16px" }}>

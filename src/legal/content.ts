@@ -27,7 +27,7 @@ export const PRIVACY: LegalDoc = {
   id: "privacy",
   title: "Privacy policy",
   updated: UPDATED,
-  intro: `This policy explains what Day Plan keeps, where, and why. Day Plan is run by ${OWNER}. Contact: ${CONTACT}.`,
+  intro: `This policy explains what day.stamp keeps, where, and why. day.stamp is run by ${OWNER}. Contact: ${CONTACT}.`,
   sections: [
     {
       h: "The short version",
@@ -83,7 +83,7 @@ export const PRIVACY: LegalDoc = {
     },
     {
       h: "Children",
-      body: ["Day Plan is not meant for children under 13, or the minimum age where you live. Please don't sign in with Google if you are under that age."],
+      body: ["day.stamp is not meant for children under 13, or the minimum age where you live. Please don't sign in with Google if you are under that age."],
     },
     {
       h: "Security",
@@ -103,7 +103,7 @@ export const TERMS: LegalDoc = {
   id: "terms",
   title: "Terms of use",
   updated: UPDATED,
-  intro: `These terms apply when you use Day Plan, run by ${OWNER}. By using the app you agree to them.`,
+  intro: `These terms apply when you use day.stamp, run by ${OWNER}. By using the app you agree to them.`,
   sections: [
     {
       h: "Plans are suggestions",
@@ -138,7 +138,7 @@ export const TERMS: LegalDoc = {
     {
       h: "No warranty",
       body: [
-        "Day Plan is free and provided as it is. As far as the law allows, we give no guarantee that it is accurate, available or fit for a purpose, and we aren't liable for losses that come from relying on a plan. Nothing here limits rights you have under consumer law that can't be excluded.",
+        "day.stamp is free and provided as it is. As far as the law allows, we give no guarantee that it is accurate, available or fit for a purpose, and we aren't liable for losses that come from relying on a plan. Nothing here limits rights you have under consumer law that can't be excluded.",
       ],
     },
     {
@@ -169,7 +169,7 @@ export function legalHtml(doc: LegalDoc): string {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${esc(doc.title)} · Day Plan</title>
+<title>${esc(doc.title)} · day.stamp</title>
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <style>
 :root{color-scheme:light dark}
@@ -181,7 +181,7 @@ h1{font-size:32px;line-height:1.15;margin:16px 0 4px}h2{font-size:19px;margin:28
 </style>
 </head>
 <body><main>
-<nav><a href="./">Day Plan</a><a href="${other.id}.html">${esc(other.title)}</a></nav>
+<nav><a href="./">day.stamp</a><a href="${other.id}.html">${esc(other.title)}</a></nav>
 <h1>${esc(doc.title)}</h1>
 <p class="meta">Last updated ${esc(doc.updated)}</p>
 <p>${linkify(doc.intro)}</p>

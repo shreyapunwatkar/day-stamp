@@ -93,7 +93,7 @@ describe("bottom bar", () => {
     await userEvent.click(screen.getByRole("button", { name: "I'm at a stop" }));
     expect(navItems()).toEqual(["Home", "Plan", "Profile"]); // Check-in
     await userEvent.click(screen.getAllByRole("radio")[0]);
-    await userEvent.click(screen.getByRole("button", { name: /see what's nearby/i }));
+    await userEvent.click(screen.getByRole("button", { name: /places nearby/i }));
     expect(navItems()).toEqual(["Home", "Plan", "Profile"]); // Nearby
     expect(current()).toBe("Plan");
 
@@ -173,7 +173,7 @@ describe("privacy policy and terms", () => {
   it("static pages for hosting are complete HTML with links between them", () => {
     const html = legalHtml(LEGAL.privacy);
     expect(html.startsWith("<!doctype html>")).toBe(true);
-    expect(html).toContain("<title>Privacy policy · Day Plan</title>");
+    expect(html).toContain("<title>Privacy policy · day.stamp</title>");
     expect(html).toContain('href="terms.html"');
     expect(html).toContain('<a href="https://policies.google.com/privacy"');
     expect(legalHtml(LEGAL.terms)).toContain('href="privacy.html"');

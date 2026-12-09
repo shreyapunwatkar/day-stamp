@@ -67,9 +67,8 @@ export async function generatePlan(raw: TripInput, onStep: (i: number) => void =
     const p = buildGeneralPlan(input, notices);
     onStep(3);
     return p;
-  } else {
-    notices.push(`Live map data isn't connected yet, so this plan uses the stored sample for ${sample.label}. Check every fact marked Verify.`);
   }
+  // Without live map data a sample city simply uses its stored places; each card says "Sample data".
 
   if (!plan && sample) {
     onStep(1);
