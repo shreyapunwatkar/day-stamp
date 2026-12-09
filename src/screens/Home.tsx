@@ -1,6 +1,7 @@
 import { useApp } from "../store";
 import { StampSet } from "../components/Photo";
 import { NavBar } from "../components/NavBar";
+import { GetApp } from "../components/GetApp";
 
 /** Returning users open here. The one thing on Home is Plan a new trip; trips live in Profile. */
 export function Home() {
@@ -22,6 +23,7 @@ export function Home() {
       <button type="button" className="btn dark block" style={{ height: 60 }} onClick={() => go("setup")}>
         Plan a new trip
       </button>
+      <GetApp />
 
       {savedPlans.length > 0 && (
         <p className="small muted" style={{ margin: "18px 2px 0", textAlign: "center" }}>
