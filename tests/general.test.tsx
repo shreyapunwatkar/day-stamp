@@ -141,7 +141,8 @@ describe("general plans on screen", () => {
   it("Setup has no place-type box; the plan shows the banner, no type dropdown, and Verify on every stop", async () => {
     await openAsGuest();
     await userEvent.type(screen.getByLabelText(/type a place/i), "Bengaluru");
-    await screen.findByText(/no place data for bengaluru yet/i);
+    await screen.findByRole("button", { name: /plan bengaluru/i });
+    expect(screen.queryByText(/no place data/i)).toBeNull();
     expect(screen.queryByText(/closest place type/i)).toBeNull();
     expect(screen.queryByRole("button", { name: "Coastal town" })).toBeNull();
 

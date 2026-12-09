@@ -112,11 +112,6 @@ export function Setup() {
             Checking what {place.split(",")[0]} has…
           </p>
         )}
-        {general && (
-          <p className="small muted" style={{ margin: "6px 4px 0" }}>
-            We have no place data for {place.split(",")[0]} yet, so only these moods are offered.
-          </p>
-        )}
 
         <div className="cta-wrap in-flow">
           <button className="cta" type="submit">

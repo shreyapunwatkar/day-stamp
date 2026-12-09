@@ -69,11 +69,11 @@ describe("no-data rule", () => {
     expect(BASIC_MOODS).toEqual(["slow-food", "sights", "shopping"]);
   });
 
-  it("Setup for an unknown city shows exactly those three moods and says why", async () => {
+  it("Setup for an unknown city shows exactly those three moods, without an extra note", async () => {
     await openAsGuest();
     await typePlace("Xyzville");
     expect(chips()).toEqual(["Slow and food", "Sights", "Shopping"]);
-    expect(screen.getByText(/no place data for xyzville yet, so only these moods/i)).toBeTruthy();
+    expect(screen.queryByText(/no place data/i)).toBeNull();
     expect(screen.queryByText(/closest place type/i)).toBeNull();
   });
 

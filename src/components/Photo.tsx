@@ -376,34 +376,31 @@ export function StopStamp({ photo, letter }: { photo?: PlacePhotoRef; letter: st
  * with the app: they don't change as a place is typed, and never show an empty frame.
  */
 // Real places for the scattered postcards (wide photos) and stamps (tall ones). Full paths, so the one-file build can embed them.
+// Real places with no crowds in them: wide photos for postcards, ones that crop well for stamps.
+// Full paths, so the one-file build can embed them.
 const CARD_PHOTOS = [
   "photos/sample/city-goa.jpg", "photos/sample/jp-amber.jpg", "photos/sample/jp-jalmahal.jpg", "photos/sample/ga-dona.jpg",
-  "photos/sample/ga-calangute.jpg", "photos/sample/ga-palolem.jpg", "photos/sample/jp-albert.jpg",
+  "photos/sample/ga-calangute.jpg", "photos/sample/jp-albert.jpg", "photos/sample/ga-aguada.jpg",
 ];
-const STAMP_PHOTOS = [
-  "photos/sample/city-jaipur.jpg", "photos/sample/ga-bomjesus.jpg", "photos/sample/jp-patrika.jpg",
-  "photos/sample/jp-galta.jpg", "photos/sample/ga-panjimchurch.jpg", "photos/sample/jp-oldtown.jpg",
-];
+const STAMP_PHOTOS = ["photos/sample/jp-patrika.jpg", "photos/sample/jp-galta.jpg", "photos/sample/ga-reismagos.jpg"];
 
-/** Where each page has empty space. "top" sits beside the logo or Back button; "low" fills the empty space under
- * the last line of text and is hidden on short screens, so a photo never covers words. */
-const SPOTS: Record<"welcome" | "home" | "setup", ("top" | "low")[]> = { welcome: ["top", "low"], home: ["top", "low"], setup: ["top"] };
+/** One postcard with a stamp, beside the logo or Back button, clear of every word. */
+const SPOTS: Record<"welcome" | "home" | "setup", "top"[]> = { welcome: ["top"], home: ["top"], setup: ["top"] };
 
 let lastShown: string[] = [];
 const shuffle = <T,>(a: T[]) => a.map((v) => [Math.random(), v] as const).sort((x, y) => x[0] - y[0]).map((x) => x[1]);
 const between = (a: number, b: number) => a + Math.random() * (b - a);
 
-/** Postcards and stamps of real places, scattered in a page's empty spaces. Different photos on each page. */
+/** A postcard and stamp of real places, different on each page. */
 export function StampSet({ page = "welcome" }: { page?: "welcome" | "home" | "setup" }) {
   const [look] = useState(() => {
     const fresh = <T extends string>(list: T[]) => [...shuffle(list.filter((x) => !lastShown.includes(x))), ...shuffle(list.filter((x) => lastShown.includes(x)))];
     const cards = fresh(CARD_PHOTOS), stamps = fresh(STAMP_PHOTOS);
     const out = SPOTS[page].map((spot, i) => ({
       spot, card: cards[i], stamp: stamps[i],
-      cardTurn: spot === "top" ? between(-9, -4) : between(4, 9),
-      stampTurn: spot === "top" ? between(6, 12) : between(-12, -6),
+      cardTurn: between(-8, -4),
+      stampTurn: between(6, 11),
       nudge: between(-6, 6),
-      side: Math.random() < 0.5 ? "left" : "right",
     }));
     lastShown = out.flatMap((o) => [o.card, o.stamp]);
     return out;
@@ -411,7 +408,7 @@ export function StampSet({ page = "welcome" }: { page?: "welcome" | "home" | "se
   return (
     <>
       {look.map((o) => (
-        <div key={o.spot} className={`deco stamp-set ${o.spot}${o.spot === "low" ? ` ${o.side}` : ""}`} aria-hidden style={{ translate: `${o.nudge}px 0` }}>
+        <div key={o.spot} className={`deco stamp-set ${o.spot}`} aria-hidden style={{ translate: `${o.nudge}px 0` }}>
           <div className="pile-card" style={{ rotate: `${o.cardTurn}deg` }}><img src={o.card} alt="" /></div>
           <div className="pile-stamp" style={{ rotate: `${o.stampTurn}deg` }}><img src={o.stamp} alt="" /></div>
         </div>
