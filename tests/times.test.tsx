@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // Start and end time for each day, chosen on Setup, used by the planner for every place.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, screen } from "@testing-library/react";
+import { cleanup, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { buildGeneralPlan, cleanInput } from "../src/lib/generate";
 import { dayStartMinutes, dayTotals } from "../src/lib/planner";
@@ -43,20 +43,36 @@ describe("start and end times", () => {
     expect(cleanInput({ place: "X", days: 1, hours: 6, moods: [] }).start).toBeUndefined();
   });
 
-  it("Setup asks for a start and an end time, and the plan uses them", async () => {
+  it("Setup shows the day's start and end in the app's own card, picked from an in-app sheet", async () => {
     await openAsGuest();
-    const startSel = screen.getByRole("combobox", { name: "Start" }) as HTMLSelectElement;
-    const endSel = screen.getByRole("combobox", { name: "End" }) as HTMLSelectElement;
-    expect(startSel.selectedOptions[0].textContent).toBe("9:00 am");
-    expect(endSel.selectedOptions[0].textContent).toBe("5:00 pm");
-    await userEvent.selectOptions(startSel, String(11 * 60));
+    // No phone dropdowns.
+    expect(screen.queryByRole("combobox", { name: /start|end/i })).toBeNull();
+    expect(screen.getByRole("button", { name: "Start time, 9:00 am" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "End time, 5:00 pm" })).toBeTruthy();
+    expect(within(screen.getByRole("region", { name: "Your day" })).getByText("8 h")).toBeTruthy();
+
+    await userEvent.click(screen.getByRole("button", { name: "Start time, 9:00 am" }));
+    const sheet = screen.getByRole("dialog", { name: "Start time" });
+    expect(within(sheet).getByRole("button", { name: "9:00 am", pressed: true })).toBeTruthy();
+    expect(within(sheet).getByRole("group", { name: "Morning" })).toBeTruthy();
+    await userEvent.click(within(sheet).getByRole("button", { name: "11:00 am" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
     // The end time stays where it was.
-    expect((screen.getByRole("combobox", { name: "End" }) as HTMLSelectElement).selectedOptions[0].textContent).toBe("5:00 pm");
-    await userEvent.selectOptions(screen.getByRole("combobox", { name: "End" }), String(21 * 60));
+    expect(screen.getByRole("button", { name: "End time, 5:00 pm" })).toBeTruthy();
+
+    await userEvent.click(screen.getByRole("button", { name: "End time, 5:00 pm" }));
+    const endSheet = screen.getByRole("dialog", { name: "End time" });
+    // Never less than 2 hours after the start.
+    const times = within(endSheet).getAllByRole("button").map((b) => b.textContent).filter((t) => /\d/.test(t ?? ""));
+    expect(times[0]).toBe("1:00 pm");
+    await userEvent.click(within(endSheet).getByRole("button", { name: "9:00 pm" }));
     expect(JSON.parse(localStorage.getItem("dp.input") ?? "{}")).toMatchObject({ start: 11 * 60, hours: 10 });
-    // The end list never offers a time less than 2 hours after the start.
-    const ends = [...(screen.getByRole("combobox", { name: "End" }) as HTMLSelectElement).options].map((o) => Number(o.value));
-    expect(Math.min(...ends)).toBe(13 * 60);
+    expect(screen.getByRole("button", { name: "End time, 9:00 pm" })).toBeTruthy();
+
+    // Escape closes the sheet without changing anything.
+    await userEvent.click(screen.getByRole("button", { name: "Start time, 11:00 am" }));
+    await userEvent.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 });
 

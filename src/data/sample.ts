@@ -4,6 +4,7 @@
 // whether it is indoors): every fact is "verify" until live Google data replaces it.
 // "indoor" is a planning hint only; the app always shows it with a Verify tag.
 import type { Candidate, Fact, Meal, Mood, Slot, StopType } from "../lib/types";
+import { SAMPLE_PHOTOS } from "./samplePhotos";
 
 const verify = (kind: Fact["kind"], label: string): Fact => ({ kind, label, status: "verify" });
 
@@ -51,6 +52,7 @@ function build(rows: Row[]): Candidate[] {
       meal: r.meal,
       why: "", // the planner writes a reason from the plan itself, not from claims
       facts,
+      photo: SAMPLE_PHOTOS[r.id],
       origin: "sample",
     };
   });

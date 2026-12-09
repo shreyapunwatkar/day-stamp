@@ -45,6 +45,11 @@ html = html
   .replace(/\s*<link rel="preconnect"[^>]*>/g, "")
   .replace(/<link href="https:\/\/fonts\.googleapis\.com[^>]*>/, `<style>${fontCss}</style>`);
 
+// 3b. Photos that ship with the app (the sample places): embedded, since this file can't load them from elsewhere.
+const photoPaths = new Set([...html.matchAll(/photos\/sample\/[a-z0-9-]+\.jpg/g)].map((m) => m[0]));
+for (const p of photoPaths) html = html.replaceAll(p, dataUri(p, "image/jpeg"));
+if (/photos\/sample\//.test(html)) throw new Error("A sample photo was not embedded.");
+
 // 4. Nothing secret, nothing loaded from elsewhere.
 const env = (f) => (existsSync(f) ? readFileSync(f, "utf8").split("\n").map((l) => l.split("=").slice(1).join("=").trim()).filter((v) => v.length >= 8) : []);
 const secrets = [...env(".env"), ...env(".env.production"), ...env(".env.local")];

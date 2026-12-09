@@ -66,12 +66,18 @@ describe("stop stamps", () => {
     expect(screen.getByText("F")).toBeTruthy();
   });
 
-  it("sample plans carry no photos, so the browser asks for none without the Maps key", () => {
+  it("sample plans use only photos that ship with the app, so the browser asks no server for them", () => {
     for (const place of ["Goa", "Jaipur"]) {
       const c = findSampleCity(place)!;
       const p = buildPlan({ place, days: 2, hours: 8, moods: ["sights"] }, { pool: c.pool, center: { lat: c.center[0], lng: c.center[1] }, placeLabel: place, origin: "sample" });
       expect(p.photo).toBeUndefined();
-      expect(p.days.flatMap((d) => d.stops).every((s) => !s.photo)).toBe(true);
+      const photos = p.days.flatMap((d) => d.stops).map((s) => s.photo).filter(Boolean);
+      expect(photos.length).toBeGreaterThan(0);
+      for (const ph of photos) {
+        expect(ph!.name).toMatch(/^local:photos\/sample\/[a-z-]+\.jpg$/);
+        expect(photoUrl(ph!.name)).not.toContain("/api/");
+        expect(ph!.credit && ph!.license && ph!.creditUri).toBeTruthy();
+      }
     }
   });
 

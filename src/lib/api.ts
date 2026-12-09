@@ -92,6 +92,8 @@ export interface NearbyPlace {
 export const getNearby = (p: LatLng) =>
   call<{ places: NearbyPlace[] }>(`/api/nearby?lat=${p.lat.toFixed(4)}&lng=${p.lng.toFixed(4)}`, undefined, `near:${p.lat.toFixed(4)},${p.lng.toFixed(4)}`);
 
-export const photoUrl = (name: string, w = 800) => `/api/photo?name=${encodeURIComponent(name)}&w=${w}`;
+/** A photo's address. "local:" photos ship with the app (the sample places); others come through the server. */
+export const photoUrl = (name: string, w = 800) =>
+  name.startsWith("local:") ? name.slice(6) : `/api/photo?name=${encodeURIComponent(name)}&w=${w}`;
 export const staticMapUrl = (pts: LatLng[], here?: number) =>
   `/api/staticmap?pts=${pts.map((p) => `${p.lat.toFixed(5)},${p.lng.toFixed(5)}`).join("|")}${here != null ? `&here=${here}` : ""}`;

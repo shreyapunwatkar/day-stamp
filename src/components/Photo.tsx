@@ -382,15 +382,17 @@ export function PhotoStamp({ place, photo }: { place?: string; photo?: PlacePhot
   const [found, setFound] = useState<PlacePhotoRef>();
   const [failed, setFailed] = useState<string>();
   const q = (place?.trim() || DEFAULT_STAMP_PLACE).slice(0, 80);
+  // A photo that ships with the app (Goa, Jaipur) needs no lookup.
+  const shipped = localPhotos(q).stamp ?? localPhotos(q).postcard;
   useEffect(() => {
-    if (photo?.name) return;
+    if (photo?.name || shipped) return;
     let on = true;
     const t = setTimeout(() => {
       cityPhoto(q).then((p) => on && setFound(p?.name ? p : undefined)).catch(() => on && setFound(undefined));
     }, 600);
     return () => { on = false; clearTimeout(t); };
-  }, [q, photo?.name]);
-  const use = photo?.name ? photo : found;
+  }, [q, photo?.name, shipped]);
+  const use = photo?.name ? photo : shipped ? { name: `local:${shipped.src}` } : found;
   const credit = use?.source === "commons" ? `Photo: ${use.credit ?? "Wikimedia Commons"}${use.license ? `, ${use.license}` : ""} · Wikimedia Commons` : undefined;
   return (
     <div className="deco photo-deco" title={credit}>

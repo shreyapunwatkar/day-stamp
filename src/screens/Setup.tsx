@@ -1,3 +1,4 @@
+import { DayTimes } from "../components/DayTimes";
 import { BackButton } from "../components/BackButton";
 import { useEffect, useState } from "react";
 import { useApp } from "../store";
@@ -8,26 +9,13 @@ import { MOODS, type Mood } from "../lib/types";
 import { PhotoStamp } from "../components/Photo";
 import { NavBar } from "../components/NavBar";
 
-/** Every half hour from a to b, both included. */
-const range = (a: number, b: number) => Array.from({ length: Math.floor((b - a) / 30) + 1 }, (_, i) => a + i * 30);
-
-/** "9:00 am", "1:30 pm", "12:00 midnight". */
-export function clock(min: number): string {
-  if (min >= 24 * 60) return "12:00 midnight";
-  const h = Math.floor(min / 60);
-  const m = String(min % 60).padStart(2, "0");
-  if (min === 12 * 60) return "12:00 noon";
-  return `${h % 12 || 12}:${m} ${h < 12 ? "am" : "pm"}`;
-}
+export { clock } from "../components/DayTimes";
 
 export function Setup() {
   const { input, setInput, startPlan, setToast } = useApp();
   const place = input.place.trim();
   // Start and end of each day, in half hours. A day is 2 to 16 hours and ends by midnight.
   const start = input.start ?? 9 * 60;
-  const end = start + input.hours * 60;
-  const startOptions = range(5 * 60, 20 * 60);
-  const endOptions = range(start + 2 * 60, Math.min(start + 16 * 60, 24 * 60));
   // null while we ask the server; then "free", "google" or undefined (no live map data).
   const [source, setSource] = useState<MapsSource | undefined | null>(null);
   useEffect(() => { let on = true; mapsSource().then((v) => on && setSource(v)); return () => { on = false; }; }, []);
@@ -105,29 +93,7 @@ export function Setup() {
           </div>
         </div>
 
-        <div className="time-row">
-          <label className="glass field">
-            <span className="eyebrow">Start</span>
-            <select
-              value={start}
-              onChange={(e) => {
-                const s = Number(e.target.value);
-                // Keep the end time where it was when it still fits, else keep the length of the day.
-                const keepEnd = end - s >= 2 * 60 && end - s <= 16 * 60 && end <= 24 * 60;
-                const len = keepEnd ? (end - s) / 60 : Math.min(input.hours, (24 * 60 - s) / 60);
-                setInput({ start: s, hours: Math.max(2, len) });
-              }}
-            >
-              {startOptions.map((m) => <option key={m} value={m}>{clock(m)}</option>)}
-            </select>
-          </label>
-          <label className="glass field">
-            <span className="eyebrow">End</span>
-            <select value={end} onChange={(e) => setInput({ start, hours: (Number(e.target.value) - start) / 60 })}>
-              {endOptions.map((m) => <option key={m} value={m}>{clock(m)}</option>)}
-            </select>
-          </label>
-        </div>
+        <DayTimes start={start} hours={input.hours} onChange={(s, h) => setInput({ start: s, hours: h })} />
 
         <label className="glass field">
           <span className="eyebrow">Hotel or area, optional</span>
