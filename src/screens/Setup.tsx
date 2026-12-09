@@ -14,7 +14,7 @@ export { clock } from "../components/DayTimes";
 export function Setup() {
   const { input, setInput, startPlan, setToast } = useApp();
   const place = input.place.trim();
-  // Start and end of each day, in half hours. A day is 2 to 16 hours and ends by midnight.
+  // Start and end of each day, in half hours. A day is 2 to 16 hours and ends by 6 am.
   const start = input.start ?? 9 * 60;
   // null while we ask the server; then "free", "google" or undefined (no live map data).
   const [source, setSource] = useState<MapsSource | undefined | null>(null);

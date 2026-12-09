@@ -57,6 +57,10 @@ export function fmtDuration(min: number): string {
 const LUNCH_FROM = 12 * 60 + 15;
 const LUNCH_UNTIL = 14 * 60 + 30;
 const DINNER_FROM = 19 * 60;
+/** From 10 pm most sights, shops and lunch places are shut: only night spots and late food fit. */
+const LATE = 22 * 60;
+const lateOk = (c: Candidate) =>
+  !/sunset/i.test(c.name) && (c.moods.includes("nightlife") || (c.type === "food" && c.meal !== "lunch"));
 
 export function dayStartMinutes(input: TripInput): number {
   // The start time the person chose. Trips saved before there was a choice fall back to the old guess.
@@ -128,6 +132,9 @@ export function planDays(input: TripInput, ctx: PlanContext): { days: Day[]; not
   if (noLunch.length) {
     notices.push(`Day ${noLunch.map((d) => d.index + 1).join(", ")} has no lunch stop nearby. Tap "Change it" to add one.`);
   }
+  if (dayStartMinutes(input) + input.hours * 60 > LATE) {
+    notices.push("Late at night many places close early or change hours. Check each stop before you go, and plan a safe ride back.");
+  }
   const thin = days.filter((d) => d.stops.length < 2).length;
   if (thin) {
     notices.push(
@@ -159,6 +166,7 @@ function planOneDay(input: TripInput, ctx: PlanContext, used: Set<string>, dayIn
       const leg = here && !(c.origin === "general" && !picks.length && !hotel) ? legBetween(here, c) : undefined;
       const travel = leg?.minutes ?? 0;
       if (c.origin === "general" && !generalSlotOk(c, t + travel)) continue;
+      if (t + travel >= LATE && !lateOk(c)) continue;
       let minutes = c.minutes;
       const shortMin = c.shortMinutes;
       let short = false;

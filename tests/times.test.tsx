@@ -26,6 +26,27 @@ describe("start and end times", () => {
     expect(clock(12 * 60 + 30)).toBe("12:30 pm");
     expect(clock(19 * 60 + 30)).toBe("7:30 pm");
     expect(clock(24 * 60)).toBe("12:00 midnight");
+    expect(clock(25 * 60 + 30)).toBe("1:30 am");
+  });
+
+  it("a night out: start at 11 pm, end after midnight, only night spots and late food", async () => {
+    const p = buildGeneralPlan({ place: "Xyzville", days: 1, hours: 4, start: 23 * 60, moods: ["nightlife"] }, [], "city");
+    for (const s of p.days[0].stops) expect(s.start).toBeGreaterThanOrEqual(23 * 60);
+    expect(p.notices.join(" ")).toMatch(/Late at night/);
+  });
+
+  it("the time sheet offers late starts and times after midnight", async () => {
+    await openAsGuest();
+    await userEvent.click(screen.getByRole("button", { name: "Start time, 9:00 am" }));
+    const sheet = screen.getByRole("dialog", { name: "Start time" });
+    expect(within(sheet).getByRole("group", { name: "Night" })).toBeTruthy();
+    await userEvent.click(within(sheet).getByRole("button", { name: "11:00 pm" }));
+    // The 8-hour day is cut to end at 6 am, the latest a day can go.
+    expect(screen.getByRole("button", { name: "End time, 6:00 am next day" })).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "End time, 6:00 am next day" }));
+    const endSheet = screen.getByRole("dialog", { name: "End time" });
+    await userEvent.click(within(within(endSheet).getByRole("group", { name: "After midnight" })).getByRole("button", { name: "2:00 am" }));
+    expect(JSON.parse(localStorage.getItem("dp.input") ?? "{}")).toMatchObject({ start: 23 * 60, hours: 3 });
   });
 
   it("the planner starts and ends each day at the chosen times", () => {
@@ -38,8 +59,9 @@ describe("start and end times", () => {
     }
   });
 
-  it("keeps the day before midnight and rounds to half hours", () => {
-    expect(cleanInput({ place: "X", days: 1, hours: 10, start: 20 * 60 + 10, moods: [] })).toMatchObject({ start: 20 * 60, hours: 4 });
+  it("lets a day run past midnight, ends it by 6 am, and rounds to half hours", () => {
+    expect(cleanInput({ place: "X", days: 1, hours: 10, start: 20 * 60 + 10, moods: [] })).toMatchObject({ start: 20 * 60, hours: 10 });
+    expect(cleanInput({ place: "X", days: 1, hours: 10, start: 23 * 60 + 10, moods: [] })).toMatchObject({ start: 23 * 60, hours: 7 });
     expect(cleanInput({ place: "X", days: 1, hours: 6, moods: [] }).start).toBeUndefined();
   });
 

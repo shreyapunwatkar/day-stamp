@@ -15,8 +15,8 @@ export function cleanInput(i: TripInput): TripInput {
   const out: TripInput = { place: i.place, days: i.days, hours: i.hours, hotel: i.hotel, moods: normalizeMoods(i.moods) };
   if (start !== undefined) {
     out.start = start;
-    // The day can't run past midnight.
-    out.hours = Math.min(i.hours, (24 * 60 - start) / 60);
+    // A day can run past midnight, but ends by 6 am.
+    out.hours = Math.min(i.hours, (30 * 60 - start) / 60);
   }
   return out;
 }
