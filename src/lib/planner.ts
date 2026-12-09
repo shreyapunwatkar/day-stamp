@@ -144,15 +144,15 @@ export function planDays(input: TripInput, ctx: PlanContext): { days: Day[]; not
   }
   const s0 = dayStartMinutes(input);
   if (Array.from({ length: input.hours * 2 }, (_, i) => s0 + i * 30).some(isLate)) {
-    notices.push("Late at night many places close early or change hours. Check each stop before you go, and plan a safe ride back.");
+    notices.push("Late at night, check each stop's hours and plan a safe ride back.");
   }
   if (input.hours >= 8 && Array.from({ length: input.hours * 2 }, (_, i) => s0 + i * 30).some((m) => tod(m) === 3 * 60)) {
-    notices.push("Overnight the plan pauses: places are shut in the small hours, so it picks up again at 7 am.");
+    notices.push("The plan pauses from 2:30 to 7 am, while places are shut.");
   }
   const thin = days.filter((d) => d.stops.length < 2).length;
   if (thin) {
     notices.push(
-      `${thin === 1 ? "One day has" : `${thin} days have`} few stops: we ran out of places that fit your moods. Add a mood or shorten the trip.`,
+      `${thin === 1 ? "One day has" : `${thin} days have`} few stops. Add a mood for more places.`,
     );
   }
   return { days, notices };

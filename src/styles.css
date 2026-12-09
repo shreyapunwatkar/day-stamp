@@ -519,6 +519,11 @@ details.facts-wrap summary { cursor: pointer; font-size: 12px; font-weight: 600;
 /* ---------- Notices, toast ---------- */
 .notice { margin-top: 12px; padding: 10px 14px; border-radius: 16px; font-size: 12px; line-height: 1.45; background: var(--card); border: 1px solid var(--card-border); color: var(--ink-2); }
 .notice.err { background: #fde2e2; color: #9b1c1c; }
+.notes summary { list-style: none; cursor: pointer; display: flex; gap: 10px; justify-content: space-between; align-items: baseline; }
+.notes summary::-webkit-details-marker { display: none; }
+.notes .more { flex: none; font-weight: 700; color: var(--postcard-ink); white-space: nowrap; }
+.notes[open] .more { display: none; }
+.notes p { margin: 8px 0 0; padding-top: 8px; border-top: 1px dashed var(--card-border); }
 [data-theme="dark"] .notice.err, [data-theme="midnight"] .notice.err { background: #4a1f24; color: #ffc2c2; }
 .toast { position: fixed; left: 50%; top: calc(14px + env(safe-area-inset-top)); transform: translateX(-50%); z-index: 60; background: var(--strong); color: var(--on-strong); padding: 12px 18px; border-radius: 999px; font-size: 13px; font-weight: 600; max-width: calc(100% - 40px); text-align: center; box-shadow: var(--shadow); animation: rise 0.2s ease; }
 

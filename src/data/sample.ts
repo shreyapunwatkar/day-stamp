@@ -133,6 +133,8 @@ export const SAMPLE_CITIES: SampleCity[] = [
       "old city": [26.9235, 75.825], "c-scheme": [26.9065, 75.8065], "c scheme": [26.9065, 75.8065],
       "mi road": [26.917, 75.811], "bani park": [26.93, 75.795], amer: [26.9855, 75.8513],
       "malviya nagar": [26.853, 75.805], "raja park": [26.9, 75.83], "vaishali nagar": [26.911, 75.743],
+      "civil lines": [26.903, 75.79], "tonk road": [26.87, 75.8], "jawahar nagar": [26.887, 75.833], "sindhi camp": [26.923, 75.8],
+      "station road": [26.918, 75.79], "hawa mahal": [26.924, 75.827], "johari bazaar": [26.92, 75.826], "jaipur airport": [26.824, 75.812],
     },
   },
   {
@@ -145,6 +147,11 @@ export const SAMPLE_CITIES: SampleCity[] = [
       baga: [15.556, 73.756], candolim: [15.518, 73.762], anjuna: [15.5735, 73.742],
       vagator: [15.6, 73.74], assagao: [15.596, 73.767], "old goa": [15.502, 73.912],
       palolem: [15.01, 74.023], arpora: [15.564, 73.763], sinquerim: [15.499, 73.767],
+      benaulim: [15.257, 73.929], colva: [15.279, 73.922], margao: [15.274, 73.958], madgaon: [15.274, 73.958],
+      majorda: [15.311, 73.91], cavelossim: [15.172, 73.942], agonda: [15.044, 73.987], morjim: [15.631, 73.732],
+      arambol: [15.687, 73.704], mandrem: [15.655, 73.713], siolim: [15.62, 73.765], porvorim: [15.53, 73.825],
+      mapusa: [15.592, 73.809], "dona paula": [15.455, 73.805], miramar: [15.479, 73.809], vasco: [15.396, 73.815],
+      "north goa": [15.556, 73.756], "south goa": [15.257, 73.929],
     },
   },
 ];

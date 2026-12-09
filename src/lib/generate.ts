@@ -83,7 +83,8 @@ export async function generatePlan(raw: TripInput, onStep: (i: number) => void =
           hotel = { label: input.hotel, lat: g.lat, lng: g.lng };
         } catch {}
       }
-      if (!hotel) notices.push(`We couldn't place "${input.hotel}", so each day starts at the first stop.`);
+      // Without live map data an unknown area simply isn't used; with it, say so.
+      if (!hotel && live) notices.push(`We couldn't place "${input.hotel}", so each day starts at the first stop.`);
     }
     let photo: Plan["photo"];
     if (live) photo = await cityPhoto(sample.label).catch(() => undefined);

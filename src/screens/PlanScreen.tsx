@@ -133,7 +133,16 @@ export function PlanScreen() {
           <p style={{ margin: 0 }}>{generalBanner(plan.general.kind)}</p>
         </section>
       )}
-      {plan.notices.map((n, i) => <p key={i} className="notice" role="status">{n}</p>)}
+      {/* Notes in one quiet card: the first line shows, the rest open on a tap. */}
+      {plan.notices.length > 0 && (
+        <details className="notice notes" role="status">
+          <summary>
+            <span>{plan.notices[0]}</span>
+            {plan.notices.length > 1 && <span className="more">+{plan.notices.length - 1} more</span>}
+          </summary>
+          {plan.notices.slice(1).map((n, i) => <p key={i}>{n}</p>)}
+        </details>
+      )}
 
       <div className="stat-row">
         <span className="eyebrow">{d.stops.length} stop{d.stops.length === 1 ? "" : "s"} · {fmtTime(totals.start)}–{fmtTime(totals.end)}</span>
