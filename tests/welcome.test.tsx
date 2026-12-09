@@ -74,7 +74,7 @@ describe("first visit", () => {
     expect([...nav.querySelectorAll("button")].map((b) => b.textContent)).toEqual(["Home", "Plan", "Profile"]);
     expect(screen.queryByRole("button", { name: /sign in|theme/i })).toBeNull();
     expect(document.querySelector(".stamp-set .pile-stamp")).not.toBeNull();
-    expect(document.querySelectorAll(".stamp-set img")).toHaveLength(2); // the same postcard and stamp, whatever is typed
+    expect(document.querySelectorAll(".stamp-set img")).toHaveLength(2); // one postcard and one stamp beside the heading, whatever is typed
   });
 });
 

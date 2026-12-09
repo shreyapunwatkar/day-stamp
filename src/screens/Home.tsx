@@ -1,6 +1,5 @@
 import { useApp } from "../store";
 import { StampSet } from "../components/Photo";
-import { Wordmark } from "../components/Wordmark";
 import { NavBar } from "../components/NavBar";
 
 /** Returning users open here. The one thing on Home is Plan a new trip; trips live in Profile. */
@@ -10,10 +9,9 @@ export function Home() {
   const first = account.name.trim().split(/\s+/)[0];
   return (
     <main className="app has-tabs">
-      {/* The one decorative element, top right, clear of the heading and every control. */}
-      {/* A photo of the last trip's place (or a default place) as a stamp, top right. */}
-      <StampSet />
-      <p className="brand" style={{ marginTop: 44 }}><img src="icon-small.svg" alt="" width={42} height={42} /><Wordmark size={19} /></p>
+      {/* Postcards of real places in the page's empty spaces, clear of every word and control. */}
+      <StampSet page="home" />
+      <p className="brand" style={{ marginTop: 28 }}><img className="brand-icon" src="icon.svg" alt="day.stamp" width={96} height={96} /></p>
       <h1 className="display" style={{ margin: "34px 0 12px" }}>
         Welcome back, <em>{first}</em>
       </h1>

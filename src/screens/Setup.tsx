@@ -50,7 +50,7 @@ export function Setup() {
     <main className="app has-tabs">
       {/* The one decorative element, top right, clear of the heading and the form. */}
       {/* The typed place's photo as a stamp (a default place before anything is typed). */}
-      <StampSet />
+      <StampSet page="setup" />
       <BackButton to="home" label="Home" />
       <p className="eyebrow" style={{ marginTop: 14 }}>New trip</p>
       <h1 className="display" style={{ margin: "26px 0 16px" }}>

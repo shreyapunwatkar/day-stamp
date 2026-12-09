@@ -46,7 +46,7 @@ export function Welcome() {
   const guestLabel = authConfigured || user ? "Continue as guest" : "Start planning";
   return (
     <main className="app no-tabs welcome">
-      <StampSet />
+      <StampSet page="welcome" />
       {/* The app's own icon, the same one people get on their home screen. */}
       <p className="brand" style={{ marginTop: 28 }}>
         <img className="brand-icon" src="icon.svg" alt="day.stamp" width={108} height={108} />

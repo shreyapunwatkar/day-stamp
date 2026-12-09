@@ -288,12 +288,22 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 .stamp .art { width: 100%; height: 100%; border-radius: 2px; position: relative; overflow: hidden; display: grid; place-items: center; }
 .stamp .art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .stamp.s1 { width: 104px; height: 108px; transform: rotate(-6deg); }
-.stamp-set { position: absolute; top: 10px; right: 6px; width: 176px; height: 128px; z-index: 1; pointer-events: none; animation: float 8s ease-in-out infinite; }
+.stamp-set { position: absolute; width: 176px; height: 128px; z-index: 1; pointer-events: none; animation: float 8s ease-in-out infinite; }
+.stamp-set.top { top: 10px; right: 6px; }
+/* Under the last line of text, above the bottom bar; only where the screen is tall enough to leave that space empty. */
+.stamp-set.low { left: 24px; bottom: 34px; animation-delay: -4s; display: none; }
+.has-tabs .stamp-set.low { bottom: calc(var(--bar-h) + 40px + env(safe-area-inset-bottom)); }
+@media (min-height: 760px) { .stamp-set.low { display: block; } }
+.stamp-set.low .pile-card { left: 0; top: 30px; }
+.stamp-set.low .pile-stamp { left: 118px; right: auto; top: 0; }
+.stamp-set.low.right { left: auto; right: 24px; }
+.stamp-set.low.right .pile-card { left: auto; right: 0; }
+.stamp-set.low.right .pile-stamp { left: 0; }
 .pile-card { position: absolute; left: 8px; top: 26px; width: 132px; height: 90px; padding: 5px; background: #fbf8f1; border-radius: 3px;
-  transform: rotate(-7deg); box-shadow: 0 1px 2px rgba(30,30,60,.18), 0 10px 22px rgba(30,30,60,.16); }
+  box-shadow: 0 1px 2px rgba(30,30,60,.18), 0 10px 22px rgba(30,30,60,.16); }
 .pile-card img { width: 100%; height: 100%; object-fit: cover; border-radius: 1px; display: block; filter: saturate(.92) contrast(.96); }
 .pile-card::after { content: ""; position: absolute; inset: 5px; background: linear-gradient(135deg, rgba(255,255,255,.22), transparent 45%); }
-.pile-stamp { position: absolute; right: 6px; top: 2px; width: 54px; height: 64px; padding: 5px; background: #fbf8f1; transform: rotate(9deg);
+.pile-stamp { position: absolute; right: 6px; top: 2px; width: 54px; height: 64px; padding: 5px; background: #fbf8f1;
   -webkit-mask: linear-gradient(#000 0 0) content-box, radial-gradient(circle 3px, transparent 96%, #000) -4px -4px / 8px 8px round;
           mask: linear-gradient(#000 0 0) content-box, radial-gradient(circle 3px, transparent 96%, #000) -4px -4px / 8px 8px round;
   filter: drop-shadow(0 4px 6px rgba(30,30,60,.2)); }
