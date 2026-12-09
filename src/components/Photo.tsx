@@ -375,15 +375,16 @@ export function StopStamp({ photo, letter }: { photo?: PlacePhotoRef; letter: st
  * Three stamps in the corner of Welcome, Home and Setup. Always the same three photos, which ship
  * with the app: they don't change as a place is typed, and never show an empty frame.
  */
-const STAMP_SET = [
-  { src: "photos/sample/city-jaipur.jpg", kind: "sun" as const },
-  { src: "photos/sample/city-goa.jpg", kind: "wave" as const },
-  { src: "photos/sample/ga-bomjesus.jpg", kind: "hills" as const },
-];
+/** The corner decoration: one real postcard with a stamp on its corner and a faint postmark, the same on every screen. */
 export function StampSet() {
   return (
     <div className="deco stamp-set" aria-hidden>
-      {STAMP_SET.map((p, i) => <Stamp key={p.src} kind={p.kind} size="s2" className={`n${i + 1}`} photo={{ src: p.src }} />)}
+      <div className="pile-card"><img src="photos/sample/city-goa.jpg" alt="" /></div>
+      <div className="pile-stamp"><img src="photos/sample/city-jaipur.jpg" alt="" /></div>
+      <svg className="pile-mark" viewBox="0 0 120 56" aria-hidden>
+        <circle cx="28" cy="28" r="22" /><circle cx="28" cy="28" r="17" />
+        <path d="M54 16 q8 -5 16 0 t16 0 t16 0 t16 0 M54 28 q8 -5 16 0 t16 0 t16 0 t16 0 M54 40 q8 -5 16 0 t16 0 t16 0 t16 0" />
+      </svg>
     </div>
   );
 }

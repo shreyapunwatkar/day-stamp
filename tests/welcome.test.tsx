@@ -73,8 +73,8 @@ describe("first visit", () => {
     const nav = screen.getByRole("navigation", { name: "Main" });
     expect([...nav.querySelectorAll("button")].map((b) => b.textContent)).toEqual(["Home", "Plan", "Profile"]);
     expect(screen.queryByRole("button", { name: /sign in|theme/i })).toBeNull();
-    expect(document.querySelector(".stamp")).not.toBeNull();
-    expect(document.querySelectorAll(".stamp-set .stamp")).toHaveLength(3); // the same three photo stamps, whatever is typed
+    expect(document.querySelector(".stamp-set .pile-stamp")).not.toBeNull();
+    expect(document.querySelectorAll(".stamp-set img")).toHaveLength(2); // the same postcard and stamp, whatever is typed
   });
 });
 

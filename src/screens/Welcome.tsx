@@ -49,8 +49,8 @@ export function Welcome() {
     <main className="app no-tabs welcome">
       <StampSet />
       {/* The app's own icon, the same one on the home screen and in the browser tab. */}
-      <p className="brand" style={{ marginTop: 34 }}>
-        <img src="icon-small.svg" alt="" width={44} height={44} />
+      <p className="brand" style={{ marginTop: 44 }}>
+        <img src="icon-small.svg" alt="" width={50} height={50} />
         <Wordmark />
       </p>
 
