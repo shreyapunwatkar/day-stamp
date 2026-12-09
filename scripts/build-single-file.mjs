@@ -20,8 +20,11 @@ if (/assets\/index-/.test(html)) throw new Error("A CSS or JS file was not inlin
 
 // 2. Icons: embedded. The web app manifest needs a server, so it is left out of this file.
 const icon = dataUri("icon.svg", "image/svg+xml");
+const iconSmall = dataUri("icon-small.svg", "image/svg+xml");
 html = html
-  .replace('href="icon.svg"', `href="${icon}"`)
+  .replace('href="icon-small.svg"', `href="${iconSmall}"`)
+  .replaceAll('"icon-small.svg"', `"${iconSmall}"`)
+  .replaceAll("`icon-small.svg`", `\`${iconSmall}\``)
   .replace('href="favicon-32.png"', `href="${dataUri("favicon-32.png", "image/png")}"`)
   .replace('href="apple-touch-icon.png"', `href="${dataUri("apple-touch-icon.png", "image/png")}"`)
   .replace(/\s*<link rel="manifest"[^>]*>/, "")

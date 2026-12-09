@@ -50,7 +50,7 @@ export function Welcome() {
       <StampSet />
       {/* The app's own icon, the same one on the home screen and in the browser tab. */}
       <p className="brand" style={{ marginTop: 34 }}>
-        <img src="icon.svg" alt="" width={44} height={44} />
+        <img src="icon-small.svg" alt="" width={44} height={44} />
         <Wordmark />
       </p>
 

@@ -13,7 +13,7 @@ export function Home() {
       {/* The one decorative element, top right, clear of the heading and every control. */}
       {/* A photo of the last trip's place (or a default place) as a stamp, top right. */}
       <StampSet />
-      <p className="brand" style={{ marginTop: 34 }}><img src="icon.svg" alt="" width={34} height={34} /><Wordmark size={19} /></p>
+      <p className="brand" style={{ marginTop: 34 }}><img src="icon-small.svg" alt="" width={34} height={34} /><Wordmark size={19} /></p>
       <h1 className="display" style={{ margin: "34px 0 12px" }}>
         Welcome back, <em>{first}</em>
       </h1>
