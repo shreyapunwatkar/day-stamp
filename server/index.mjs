@@ -5,6 +5,8 @@
 //   off    no live data: the app uses its samples and general plans.
 // Either way the browser only talks to /api; keys never leave this server.
 import "dotenv/config";
+// `npm start` passes --production, so the same command works on Windows, macOS and Linux.
+if (process.argv.includes("--production")) process.env.NODE_ENV = "production";
 import express from "express";
 import { createHash } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";

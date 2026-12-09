@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "concurrently -k -n web,api -c magenta,cyan \"vite\" \"node --watch server/index.mjs\"",
     "build": "tsc -b && vite build",
-    "start": "NODE_ENV=production node server/index.mjs",
+    "start": "node server/index.mjs --production",
     "test": "vitest run",
     "typecheck": "tsc -b",
     "test:rules": "npx --yes firebase-tools@15.38.1 emulators:exec --project demo-day-plan --only firestore \"vitest run --config vitest.rules.config.ts\"",
