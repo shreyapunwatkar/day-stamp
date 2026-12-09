@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { useApp } from "../store";
 import { StampSet } from "../components/Photo";
-import { Wordmark } from "../components/Wordmark";
 import { authConfigured, redirectError, signInGoogle } from "../lib/firebase";
 
 const GoogleLogo = () => (
@@ -48,13 +47,12 @@ export function Welcome() {
   return (
     <main className="app no-tabs welcome">
       <StampSet />
-      {/* The app's own icon, the same one on the home screen and in the browser tab. */}
-      <p className="brand" style={{ marginTop: 44 }}>
-        <img src="icon-small.svg" alt="" width={50} height={50} />
-        <Wordmark />
+      {/* The app's own icon, the same one people get on their home screen. */}
+      <p className="brand" style={{ marginTop: 28 }}>
+        <img className="brand-icon" src="icon.svg" alt="day.stamp" width={108} height={108} />
       </p>
 
-      <h1 className="display" style={{ margin: "34px 0 10px" }}>
+      <h1 className="display" style={{ margin: "26px 0 10px" }}>
         Plan a day <em>that fits</em>
       </h1>
       <p className="small muted" style={{ margin: "0 0 22px" }}>
