@@ -49,10 +49,13 @@ function Ticket({ stop, n, sample, onStamp, findPhoto, here }: { stop: Stop; n: 
       </div>
       <p className="reason">{stop.reason}</p>
       <div className="perf" />
-      <p className="fallback">
-        <b>Rain:</b> {stop.fallback.rain.replace(/^If it rains: /, "")}
-        {stop.fallback.rainVerify && <> <span className="tag verify">Verify</span></>}
-      </p>
+      {/* Rain only when there is a real covered place nearby; a generic tip on every card is clutter. */}
+      {stop.fallback.rainCandidateId && (
+        <p className="fallback">
+          <b>Rain:</b> {stop.fallback.rain.replace(/^If it rains: /, "")}
+          {stop.fallback.rainVerify && <> <span className="tag verify">Verify</span></>}
+        </p>
+      )}
       <p className="fallback"><b>Short on time:</b> {stop.fallback.short.replace(/^Short on time: /, "")}</p>
       <FactList facts={stop.facts} extra={stop.photo?.name && <GoogleCredit photo={stop.photo} className="" />} />
       <div className="foot">
