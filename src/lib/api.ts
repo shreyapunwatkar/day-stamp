@@ -63,9 +63,9 @@ export const geocode = (q: string) =>
 
 
 /** A free photo taken at this spot, for a stop that has none (free map data only). */
-export const placePhoto = (s: { lat: number; lng: number; name: string; type: string }) =>
+export const placePhoto = (s: { lat: number; lng: number; name: string; type: string; place?: string }) =>
   call<PlacePhotoRef>(
-    `/api/placephoto?lat=${s.lat.toFixed(5)}&lng=${s.lng.toFixed(5)}&name=${encodeURIComponent(s.name)}&type=${s.type}`,
+    `/api/placephoto?lat=${s.lat.toFixed(5)}&lng=${s.lng.toFixed(5)}&name=${encodeURIComponent(s.name)}&type=${s.type}${s.place ? `&place=${encodeURIComponent(s.place)}` : ""}`,
     undefined,
     `pph:${s.lat.toFixed(4)},${s.lng.toFixed(4)}:${s.type}:${s.name.toLowerCase()}`,
   );

@@ -175,8 +175,11 @@ function planOneDay(input: TripInput, ctx: PlanContext, used: Set<string>, dayIn
         minutes = shortMin;
         short = true;
       }
-      const km = leg?.km ?? 0;
-      let s = moodScore(c, input.moods) * 10 + slotFit(c, t + travel) * 4 - km * 1.2 - (short ? 6 : 0);
+      // With no hotel the first stop has no leg: judge it by its distance from the centre of the place instead.
+      const km = leg?.km ?? (here ? 0 : haversineKm(ctx.center, c) * 1.3);
+      // Well-known places first: those with a photo (most famous sights have one) and a Wikipedia article.
+      const fame = c.origin === "open" ? (c.photo ? 5 : 0) + (c.id.startsWith("wiki:") ? 3 : 0) : 0;
+      let s = moodScore(c, input.moods) * 10 + slotFit(c, t + travel) * 4 + fame - km * 1.2 - (short ? 6 : 0);
       if (picks.length && picks[picks.length - 1].c.type === c.type) s -= 3; // vary the day
       if (!best || s > best.s || (s === best.s && c.id < best.p.c.id)) {
         best = { p: { c, leg, minutes, short }, s };

@@ -17,17 +17,17 @@ function Ticket({ stop, n, sample, onStamp, findPhoto, here }: { stop: Stop; n: 
   const general = stop.candidateId.startsWith("gen-");
   const { attachPhoto } = useApp();
   // A stop from free map data with no photo: look for a free photo taken at the spot, once.
-  const { id, lat, lng, name, type } = stop;
+  const { id, lat, lng, name, type, area } = stop;
   const has = !!stop.photo?.name;
   useEffect(() => {
     const key = `${id}:${lat},${lng}`;
     if (!findPhoto || general || has || tried.has(key)) return;
     tried.add(key);
-    placePhoto({ lat, lng, name, type })
+    placePhoto({ lat, lng, name, type, place: area })
       .then((p) => { if (p?.name) attachPhoto(id, p); })
       // "None found" is final; a busy service is asked again next time the plan opens.
       .catch((e: { code?: string }) => { if (e?.code !== "not_found") tried.delete(key); });
-  }, [findPhoto, general, has, id, lat, lng, name, type, attachPhoto]);
+  }, [findPhoto, general, has, id, lat, lng, name, type, area, attachPhoto]);
   return (
     <article className={`ticket${stop.stamped ? " stamped" : ""}${here ? " here" : ""}`} aria-label={`Stop ${n}: ${stop.name}${here ? ", you're here" : ""}`}>
       <div className="ticket-photo">

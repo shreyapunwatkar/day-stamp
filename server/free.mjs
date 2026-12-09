@@ -36,7 +36,7 @@ function queue(gapMs) {
   };
 }
 const nominatimQueue = queue(Number(process.env.NOMINATIM_GAP_MS ?? 1100));
-const wikiQueue = queue(Number(process.env.WIKI_GAP_MS ?? 150));
+const wikiQueue = queue(Number(process.env.WIKI_GAP_MS ?? 300));
 
 async function getJson(url, service, q) {
   return q(async () => {
@@ -91,17 +91,100 @@ export async function freeGeocode(q) {
   const r = pickPlace(await nominatim({ q, limit: "5", addressdetails: "1", extratags: "1" }), q);
   if (!r) throw new FreeMapError(`We couldn't find "${q}". Check the spelling or add the state or country.`, 404, "not_found");
   const a = r.address ?? {};
-  const label = a.city || a.town || a.village || a.hamlet || a.suburb || r.name || q;
+  // A village or town found by name is named as itself, not by the district town Nominatim also lists.
+  const label = (r.category === "place" && r.name) || a.city || a.town || a.village || a.hamlet || a.suburb || r.name || q;
   return {
     label,
     address: r.display_name,
     lat: Number(r.lat),
     lng: Number(r.lon),
     wikipedia: typeof r.extratags?.wikipedia === "string" ? r.extratags.wikipedia : undefined,
+    country: typeof a.country_code === "string" ? a.country_code.toLowerCase() : undefined,
   };
 }
 
+// ---------- tidy place names ----------
+const GENERIC = /^(stream|river|waterfall|falls|peak|hill|temple|church|mosque|park|garden|lake|pond|viewpoint|view point|dam|cave|museum|fort|beach|valley|forest|shrine|monument|ruins|attraction|tourist spot)\s*\d*$/i;
+/**
+ * A place's name fit to show, or undefined for names that aren't names: "glass house park", "I Love Lakhimpur",
+ * "Beautiful viewpoint over the valley!", "Stream". "DEENDAYAL PARK" becomes "Deendayal Park"; "Ratkot Tibba रतकोट तिब्बा"
+ * keeps its English part.
+ */
+export function tidyName(raw) {
+  let n = String(raw ?? "").replace(/\s+/g, " ").trim();
+  if (/[A-Za-z]/.test(n)) n = n.split(" ").filter((w) => /[A-Za-z0-9&'().,-]/.test(w) || !/\p{L}/u.test(w)).join(" ").trim();
+  else return undefined; // no English name to show
+  if (n.length < 3 || n.length > 60 || GENERIC.test(n)) return undefined;
+  if (/^[a-z]/.test(n) || /!|\?|^i\s+love\b|instagram|https?:|www\.|@|\d{6,}/i.test(n)) return undefined;
+  if (n === n.toUpperCase() && /[A-Z]{3}/.test(n)) n = n.toLowerCase().replace(/\b\p{L}/gu, (c) => c.toUpperCase());
+  return n;
+}
+
+/** Country names, to spot a Wikipedia article about a place across a border ("Tourist spot in Sylhet, Bangladesh"). */
+const COUNTRY_NAMES = (() => {
+  const names = new Map();
+  try {
+    const dn = new Intl.DisplayNames(["en"], { type: "region" });
+    for (let a = 65; a < 91; a++) for (let b = 65; b < 91; b++) {
+      const code = String.fromCharCode(a, b);
+      const n = dn.of(code);
+      if (n && n !== code && !/unknown/i.test(n)) names.set(code.toLowerCase(), n);
+    }
+  } catch {}
+  return names;
+})();
+export function inOtherCountry(text, country) {
+  if (!country || !text) return false;
+  const ours = COUNTRY_NAMES.get(country);
+  for (const [code, n] of COUNTRY_NAMES) {
+    if (code === country || n === ours || n.length < 4) continue;
+    if (new RegExp(`\\b${n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`).test(text)) return true;
+  }
+  return false;
+}
+
 /** A box about `km` around a point, as Nominatim's viewbox (left,top,right,bottom). */
+// OpenStreetMap's full map data (Overpass): every named viewpoint, waterfall, peak, fort, lake and temple near a place,
+// including small towns that Wikipedia barely covers. Several public servers; the first that answers is used.
+const OVERPASS = (process.env.OVERPASS_URLS || "https://overpass-api.de/api/interpreter,https://overpass.kumi.systems/api/interpreter,https://overpass.private.coffee/api/interpreter")
+  .split(",").map((u) => u.trim()).filter((u) => u.startsWith("https://"));
+const overpassQueue = queue(Number(process.env.OVERPASS_GAP_MS ?? 1000));
+export async function overpass(query) {
+  return overpassQueue(async () => {
+    let last;
+    for (const url of OVERPASS) {
+      try {
+        const r = await fetch(url, {
+          method: "POST",
+          headers: { "User-Agent": UA, Accept: "application/json", "Content-Type": "application/x-www-form-urlencoded" },
+          body: new URLSearchParams({ data: query }),
+          signal: AbortSignal.timeout(45000),
+        });
+        if (!r.ok) { last = `returned an error (${r.status})`; continue; }
+        return await r.json();
+      } catch {
+        last = "didn't answer";
+      }
+    }
+    throw new FreeMapError(`OpenStreetMap's place search ${last ?? "isn't set up"}. Try again in a minute.`);
+  });
+}
+
+/** The main photo Wikidata has for each item (property P18), as Commons file names. */
+export async function wikidataPhotos(ids) {
+  const out = new Map();
+  const list = [...new Set(ids.filter((x) => /^Q\d+$/.test(x ?? "")))];
+  for (let i = 0; i < list.length; i += 50) {
+    const batch = list.slice(i, i + 50);
+    const j = await getJson(`https://www.wikidata.org/w/api.php?${new URLSearchParams({ action: "wbgetentities", ids: batch.join("|"), props: "claims", format: "json" })}`, "Wikidata", wikiQueue);
+    for (const [id, e] of Object.entries(j.entities ?? {})) {
+      const file = e.claims?.P18?.[0]?.mainsnak?.datavalue?.value;
+      if (typeof file === "string" && !NOT_A_PHOTO.test(file)) out.set(id, file.replace(/ /g, "_"));
+    }
+  }
+  return out;
+}
+
 function box({ lat, lng }, radiusKm) {
   const dLat = radiusKm / 111;
   const dLng = radiusKm / (111 * Math.max(0.2, Math.cos((lat * Math.PI) / 180)));
@@ -165,6 +248,7 @@ export async function wikiNearby(center, radiusKm = 10) {
     ggslimit: "100",
     prop: "coordinates|pageimages|description",
     colimit: "max",
+    coprop: "country",
     piprop: "name",
     pilimit: "max",
   });
@@ -239,21 +323,65 @@ export async function commonsNear(at, name, type) {
   const j = await commons({
     generator: "geosearch",
     ggscoord: `${Number(at.lat).toFixed(5)}|${Number(at.lng).toFixed(5)}`,
-    ggsradius: type === "food" ? "100" : "400",
+    ggsradius: type === "food" ? "100" : type === "view" ? "2000" : "800",
     ggsnamespace: "6",
     ggslimit: "20",
     prop: "imageinfo",
     iiprop: "extmetadata|mime",
     iiextmetadatafilter: "Artist|LicenseShortName",
   });
-  const STOP = new Set(["the", "and", "near", "main", "city", "road", "street", "shop", "new", "old", "of", "de", "la", "le"]);
+  const STOP = PHOTO_STOP_WORDS;
   const words = String(name).toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((w) => w.length >= 4 && !STOP.has(w));
   const FOODISH = /restaurant|cafe|café|coffee|food|dhaba|bakery|kitchen|thali|dosa|biryani|meal|juice|sweets|bhavan/i;
   const pages = (j.query?.pages ?? [])
     .filter((p) => p.imageinfo?.[0] && /^image\/(jpeg|png|webp)$/.test(p.imageinfo[0].mime) && !NOT_A_PHOTO.test(p.title))
     .sort((a, b) => (a.index ?? 0) - (b.index ?? 0));
   const named = pages.find((p) => words.some((w) => p.title.toLowerCase().includes(w)));
-  const pick = named ?? (type === "food" ? pages.find((p) => FOODISH.test(p.title)) : pages[0]);
+  // Only a photo named after the place (or, for food, one of food): the nearest unnamed photo can be anything,
+  // a sea slug on a beach or a stranger's car.
+  const pick = named ?? (type === "food" ? pages.find((p) => FOODISH.test(p.title)) : undefined);
+  if (!pick) return undefined;
+  const info = pick.imageinfo[0];
+  const file = pick.title.replace(/^File:/, "").replace(/ /g, "_");
+  return {
+    name: `commons:${file}`,
+    source: "commons",
+    credit: strip(info.extmetadata?.Artist?.value).slice(0, 80) || undefined,
+    license: strip(info.extmetadata?.LicenseShortName?.value).slice(0, 40) || undefined,
+    creditUri: `https://commons.wikimedia.org/wiki/File:${encodeURIComponent(file)}`,
+  };
+}
+
+/** Words too common to tell one place from another ("Nivati Fort" must not match a photo of another fort). */
+const PHOTO_STOP_WORDS = new Set(["the", "and", "near", "main", "city", "road", "street", "shop", "new", "old", "of", "de", "la", "le",
+  "fort", "beach", "temple", "mandir", "lake", "falls", "waterfall", "peak", "park", "garden", "church", "mosque", "masjid", "museum",
+  "point", "view", "viewpoint", "valley", "dam", "cave", "caves", "hill", "hills", "river", "national", "wildlife", "sanctuary", "shri", "shree", "sri"]);
+
+/** A Commons photo found by the place's name (and town), taken within 15 km of it: for places with no photo nearby. */
+export async function commonsByName(at, name, place = "") {
+  const words = String(name).replace(/[^\p{L}\p{N} ]+/gu, " ").trim();
+  if (words.length < 3) return undefined;
+  const j = await commons({
+    generator: "search",
+    gsrsearch: `${words}${place ? ` ${place.split(",")[0]}` : ""} filetype:bitmap`,
+    gsrnamespace: "6",
+    gsrlimit: "10",
+    prop: "imageinfo|coordinates",
+    iiprop: "extmetadata|mime",
+    iiextmetadatafilter: "Artist|LicenseShortName",
+  });
+  const key = words.toLowerCase().split(/\s+/).filter((w) => w.length >= 4 && !PHOTO_STOP_WORDS.has(w));
+  if (!key.length) return undefined;
+  const pick = (j.query?.pages ?? [])
+    .sort((a, b) => (a.index ?? 0) - (b.index ?? 0))
+    .find((p) => {
+      const info = p.imageinfo?.[0];
+      if (!info || !/^image\/(jpeg|png|webp)$/.test(info.mime) || NOT_A_PHOTO.test(p.title)) return false;
+      const c = p.coordinates?.[0];
+      const near = c ? km(at, { lat: c.lat, lng: c.lon }) <= 15 : false;
+      const named = key.some((w) => p.title.toLowerCase().includes(w));
+      return named && (near || !c);
+    });
   if (!pick) return undefined;
   const info = pick.imageinfo[0];
   const file = pick.title.replace(/^File:/, "").replace(/ /g, "_");
@@ -407,6 +535,7 @@ export async function wikiAttractions(label) {
     gcmlimit: "100",
     prop: "coordinates|pageimages|description",
     colimit: "max",
+    coprop: "country",
     piprop: "name",
     pilimit: "max",
   });
@@ -425,10 +554,10 @@ export function km(a, b) {
  * Wikipedia sights for the place, best first: the place's attraction list, then articles near its centre;
  * within each, those with a photo, then nearer ones. Anything over 30 km away is left out.
  */
-async function sightsNear(where) {
+async function sightsNear(where, wide = false) {
   // The list is optional (many towns have none); the nearby search is not.
   const listed = await wikiAttractions(where.label).catch(() => []);
-  const nearby = await wikiNearby(where, 10);
+  const nearby = [...(await wikiNearby(where, 10)), ...(wide ? await wikiRing(where, 30) : [])];
   const town = where.label.toLowerCase();
   const seen = new Set();
   const out = [];
@@ -438,13 +567,160 @@ async function sightsNear(where) {
       seen.add(p.pageid);
       const at = { lat: p.coordinates[0].lat, lng: p.coordinates[0].lon };
       const t = p.title.toLowerCase();
-      if (t === town || t.startsWith(`${town},`) || km(where, at) > 30) continue;
+      if (t === town || t.startsWith(`${town},`) || km(where, at) > (wide ? 40 : 30)) continue;
+      const cc = String(p.coordinates[0].country ?? "").toLowerCase();
+      if ((cc && where.country && cc !== where.country) || inOtherCountry(`${p.title} ${p.description ?? ""}`, where.country)) continue;
       // A listed attraction counts as a sight even when its description is vague.
       const rule = classifyArticle(p.title, p.description) ?? (fromList && p.description && !SKIP.test(p.description.split(/\s+in\s+/i)[0]) ? RULES.at(-1) : undefined);
       if (rule) out.push({ p, rule, fromList, dist: km(where, at) });
     }
   }
   return out.sort((a, b) => Number(b.fromList) - Number(a.fromList) || Number(!!b.p.pageimage) - Number(!!a.p.pageimage) || a.dist - b.dist);
+}
+
+// ---------- every named place to visit (Overpass) ----------
+/** What an OpenStreetMap place is, from its tags. Undefined: not a place to visit. */
+export function kindFromTags(t) {
+  const n = t.natural, tour = t.tourism, h = t.historic;
+  if (n === "beach") return { type: "view", moods: ["beach"], tags: ["beach"], slot: "afternoon", minutes: 90, why: "A beach" };
+  if (n === "waterfall" || t.waterway === "waterfall") return { type: "view", moods: ["hills", "sights"], tags: ["waterfall"], why: "A waterfall" };
+  if (n === "peak" || n === "glacier" || n === "cape" || tour === "viewpoint") return { type: "view", moods: ["hills", "sights"], tags: ["scenic_spot"], why: n === "peak" ? "A peak with a view" : "A viewpoint" };
+  if (n === "hot_spring") return { type: "view", moods: ["sights"], tags: ["hot_spring"], why: "A hot spring" };
+  if (n === "cave_entrance") return { type: "sight", moods: ["sights"], tags: ["cave"], why: "A cave" };
+  if (n === "water" || n === "bay") return { type: "view", moods: ["sights"], tags: ["lake"], why: n === "bay" ? "A bay" : "A lake" };
+  if (tour === "museum" || tour === "gallery") return { type: "sight", moods: ["heritage", "sights"], tags: ["museum"], indoor: true, why: tour === "museum" ? "A museum" : "A gallery" };
+  if (["fort", "castle", "palace", "ruins", "archaeological_site", "monument", "city_gate", "tomb", "memorial"].includes(h)) {
+    return { type: "sight", moods: ["heritage", "sights"], tags: ["historical_landmark"], why: h === "fort" || h === "castle" ? "A fort" : h === "palace" ? "A palace" : h === "ruins" || h === "archaeological_site" ? "Old ruins" : "A monument" };
+  }
+  if (t.amenity === "place_of_worship") return { type: "sight", moods: ["sights"], tags: ["place_of_worship"], indoor: true, why: "A place of worship" };
+  if (["zoo", "theme_park", "aquarium"].includes(tour)) return { type: "sight", moods: ["sights"], tags: [tour], why: tour === "zoo" ? "A zoo" : tour === "aquarium" ? "An aquarium" : "A theme park" };
+  if (["garden", "park", "nature_reserve"].includes(t.leisure) || t.boundary === "protected_area" || tour === "picnic_site") {
+    return { type: "walk", moods: ["sights"], tags: ["park"], why: t.leisure === "garden" ? "A garden" : t.leisure === "park" ? "A park" : tour === "picnic_site" ? "A picnic spot" : "A nature reserve" };
+  }
+  if (tour === "attraction") return { type: "sight", moods: ["sights"], tags: ["tourist_attraction"], why: "A local sight" };
+  return undefined;
+}
+
+const sightQuery = ({ lat, lng }, r) => {
+  const a = `(around:${Math.round(r * 1000)},${lat.toFixed(5)},${lng.toFixed(5)})[name]`;
+  return `[out:json][timeout:40];(
+nwr${a}[tourism~"^(attraction|viewpoint|museum|gallery|zoo|theme_park|aquarium|picnic_site)$"];
+nwr${a}[natural~"^(peak|waterfall|beach|cave_entrance|bay|cape|hot_spring|glacier)$"];
+nwr${a}[waterway=waterfall];
+nwr${a}[historic~"^(fort|castle|palace|ruins|archaeological_site|monument|city_gate|tomb|memorial)$"];
+nwr${a}[amenity=place_of_worship][~"^(wikidata|tourism|historic|heritage)$"~"."];
+nwr${a}[natural=water][~"^(wikidata|wikipedia|tourism)$"~"."];
+nwr${a}[leisure~"^(garden|park|nature_reserve)$"][~"^(wikidata|wikipedia|tourism)$"~"."];
+nwr${a}[boundary=protected_area][~"^(wikidata|wikipedia)$"~"."];
+);out center tags 400;`;
+};
+
+/** Named places to visit near a point from OpenStreetMap, best first: well-known ones (with Wikidata), then nearer. */
+export async function overpassSights(where, radiusKm) {
+  const j = await overpass(sightQuery(where, radiusKm));
+  const out = [];
+  for (const e of j.elements ?? []) {
+    const t = e.tags ?? {};
+    const name = tidyName(t["name:en"] || t.name);
+    const at = e.center ?? (e.lat != null ? { lat: e.lat, lon: e.lon } : undefined);
+    if (!at || !name) continue;
+    const kind = kindFromTags(t);
+    if (!kind) continue;
+    // An unnamed-looking peak ("Peak 4521") or a bare tag value isn't worth a stop.
+    if (/^(peak|hill|temple|church|mosque|park|garden|lake|viewpoint|waterfall)\s*\d*$/i.test(name)) continue;
+    out.push({ e, t, name, kind, lat: at.lat, lng: at.lon, dist: km(where, { lat: at.lat, lng: at.lon }) });
+  }
+  const known = (x) => (x.t.wikidata ? 2 : 0) + (x.t.wikipedia ? 1 : 0) + (x.t.tourism ? 1 : 0);
+  return out.sort((a, b) => known(b) - known(a) || a.dist - b.dist);
+}
+
+/** Named restaurants and cafés from OpenStreetMap, for small places Nominatim's search misses. */
+export async function overpassFood(where, radiusKm) {
+  const a = `(around:${Math.round(radiusKm * 1000)},${where.lat.toFixed(5)},${where.lng.toFixed(5)})[name]`;
+  const j = await overpass(`[out:json][timeout:30];(nwr${a}[amenity~"^(restaurant|cafe|fast_food)$"];);out center tags 120;`);
+  return (j.elements ?? [])
+    .map((e) => ({ e, t: e.tags ?? {}, at: e.center ?? { lat: e.lat, lon: e.lon } }))
+    .filter((x) => x.at?.lat != null && x.t.name && x.t.name.trim().length <= 48 && !/instagram|https?:|www\.|@|\d{6,}/i.test(x.t.name))
+    .map((x) => ({
+      kind: x.t.amenity === "cafe" ? "cafe" : "restaurant",
+      row: {
+        osm_type: x.e.type, osm_id: x.e.id, name: x.t["name:en"] || x.t.name, lat: x.at.lat, lon: x.at.lon,
+        extratags: x.t, address: { road: x.t["addr:street"], suburb: x.t["addr:suburb"] },
+      },
+    }))
+    .sort((a, b) => km(where, { lat: a.row.lat, lng: a.row.lon }) - km(where, { lat: b.row.lat, lng: b.row.lon }));
+}
+
+/** The same named places from OpenStreetMap's search, by type, for when Overpass is unavailable. */
+const SEARCH_TYPES = ["waterfall", "peak", "viewpoint", "lake", "fort", "temple", "museum", "park", "beach", "monastery", "dam", "cave"];
+export async function nominatimSights(where, radiusKm) {
+  const rows = [];
+  for (const phrase of SEARCH_TYPES) {
+    try {
+      rows.push(...(await nominatim({ q: phrase, limit: "12", extratags: "1", addressdetails: "1", bounded: "1", viewbox: box(where, radiusKm) })));
+    } catch {}
+  }
+  const seen = new Set();
+  const out = [];
+  for (const r of rows) {
+    const key = `${r.osm_type}/${r.osm_id}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const t = { ...(r.extratags ?? {}), [r.category]: r.type, name: r.name };
+    const name = tidyName(r.extratags?.["name:en"] || r.name);
+    const kind = kindFromTags(t);
+    if (!kind || !name) continue;
+    // Only places in the same country (Mawlynnong sits on the border with Bangladesh).
+    if (where.country && r.address?.country_code && r.address.country_code.toLowerCase() !== where.country) continue;
+    const at = { lat: Number(r.lat), lng: Number(r.lon) };
+    out.push({ e: { type: r.osm_type, id: r.osm_id }, t, name, kind, lat: at.lat, lng: at.lng, dist: km(where, at) });
+  }
+  const known = (x) => (x.t.wikidata ? 2 : 0) + (x.t.wikipedia ? 1 : 0) + (x.t.tourism ? 1 : 0);
+  return out.sort((a, b) => known(b) - known(a) || a.dist - b.dist);
+}
+
+/** Wikipedia articles in a wider ring around a small place (its search reaches only 10 km from one point). */
+export async function wikiRing(where, radiusKm) {
+  const pts = [0, 60, 120, 180, 240, 300].map((deg) => {
+    const a = (deg * Math.PI) / 180;
+    return { lat: where.lat + (radiusKm * 0.6 * Math.cos(a)) / 111, lng: where.lng + (radiusKm * 0.6 * Math.sin(a)) / (111 * Math.max(0.2, Math.cos((where.lat * Math.PI) / 180))) };
+  });
+  const pages = [];
+  for (const pt of pts) pages.push(...(await wikiNearby(pt, 10).catch(() => [])));
+  return pages;
+}
+
+function fromTags(x, place, photo) {
+  const k = x.kind;
+  const [minutes, shortMinutes] = DURATION[k.type];
+  const t = x.t;
+  const facts = [
+    t.opening_hours
+      ? { kind: "hours", label: "Opening hours", value: t.opening_hours, status: "checked", source: "OpenStreetMap", checkedOn: today() }
+      : { kind: "hours", label: "Opening hours", status: "verify" },
+    { kind: "price", label: "Entry fee", status: "verify" },
+  ];
+  if (t.ele && x.t.natural === "peak") facts.push({ kind: "note", label: "Height", value: `${Math.round(Number(t.ele))} m`, status: "checked", source: "OpenStreetMap", checkedOn: today() });
+  const far = x.dist >= 3 ? `, about ${Math.round(x.dist)} km from ${place}` : ` in ${place}`;
+  return {
+    id: `osm:${x.e.type}/${x.e.id}`,
+    name: x.name,
+    type: k.type,
+    moods: [...k.moods],
+    area: t["addr:suburb"] || t["addr:city"] || t["is_in"] || place,
+    lat: round(x.lat),
+    lng: round(x.lng),
+    minutes: k.minutes ?? minutes,
+    shortMinutes,
+    shortTip: TIP[k.type],
+    indoor: !!k.indoor,
+    slot: k.slot ?? "any",
+    why: `${k.why}${far}.`,
+    facts,
+    tags: k.tags,
+    photo,
+    origin: "open",
+  };
 }
 
 /**
@@ -467,6 +743,37 @@ export async function freeCandidates({ where, moods }) {
     ...kinds.map((k) => osmByKind(where, k, k === "viewpoint" ? 12 : 8, k === "restaurant" || k === "cafe" ? 30 : 15).catch(() => { partial = true; return []; })),
   ]);
 
+  // Every named place to visit on OpenStreetMap. Small places get a wider search, so a hill village still gets
+  // its peaks, waterfalls, lakes and temples a short drive away.
+  let extra = [];
+  for (const r of [12, 30, 50]) {
+    try {
+      extra = await overpassSights(where, r);
+    } catch {
+      break; // the searches below stand in for it
+    }
+    if (extra.length + sights.length >= 12) break;
+  }
+  // A small place, or Overpass unavailable: Wikipedia in a wider ring, and OpenStreetMap's search by type.
+  if (extra.length + sights.length < 12) {
+    const ring = await sightsNear(where, true).catch(() => []);
+    const have = new Set(sights.map((x) => x.p.pageid));
+    sights.push(...ring.filter((x) => !have.has(x.p.pageid)));
+  }
+  if (extra.length + sights.length < 12) {
+    const found = await nominatimSights(where, sights.length < 4 ? 35 : 20).catch(() => []);
+    const have = new Set(extra.map((x) => `${x.e.type}/${x.e.id}`));
+    extra.push(...found.filter((x) => !have.has(`${x.e.type}/${x.e.id}`)));
+  }
+  // Food: OpenStreetMap's own data when the search found little (villages, treks, small islands).
+  const foodCount = osm.filter((l) => ["restaurant", "cafe"].includes(l[0]?.kind)).reduce((n, l) => n + l.length, 0);
+  if (foodCount < 6) {
+    try {
+      const more = await overpassFood(where, foodCount ? 15 : 25);
+      osm.push(more.filter((x) => x.kind === "restaurant").slice(0, 20), more.filter((x) => x.kind === "cafe").slice(0, 12));
+    } catch {} // optional: the search above already gave what it could
+  }
+
   const picked = sights.slice(0, 30);
   // Enough food for a week of lunches and breaks; fewer of the other kinds so they don't crowd out the sights.
   const places = osm.flatMap((list) => list.slice(0, ["restaurant", "cafe"].includes(list[0]?.kind) ? 25 : 8));
@@ -479,7 +786,13 @@ export async function freeCandidates({ where, moods }) {
   };
   const byTitle = await wikiPhotosByTitle(places.filter((x) => !osmPhotoFile(x.row)).map(articleOf)).catch(() => { partial = true; return new Map(); });
   const photoOf = (x) => osmPhotoFile(x.row) ?? byTitle.get(articleOf(x));
-  const files = [...picked.map((x) => x.p.pageimage), ...places.map(photoOf)];
+  const extraPicked = extra.slice(0, 40);
+  // Their photos: the one OpenStreetMap names, else the main photo on Wikidata, else their Wikipedia article's.
+  const qids = await wikidataPhotos(extraPicked.filter((x) => !osmPhotoFile({ extratags: x.t })).map((x) => x.t.wikidata)).catch(() => new Map()); // optional, as above
+  const wikiOf = (x) => (typeof x.t.wikipedia === "string" && x.t.wikipedia.startsWith("en:") ? x.t.wikipedia.slice(3) : undefined);
+  const byArticle = await wikiPhotosByTitle(extraPicked.map(wikiOf)).catch(() => new Map());
+  const extraPhoto = (x) => osmPhotoFile({ extratags: x.t }) ?? qids.get(x.t.wikidata) ?? byArticle.get(wikiOf(x));
+  const files = [...picked.map((x) => x.p.pageimage), ...places.map(photoOf), ...extraPicked.map(extraPhoto)];
   const credits = await commonsCredits(files).catch(() => { partial = true; return new Map(); });
   const out = [];
   const seen = new Set();
@@ -494,6 +807,10 @@ export async function freeCandidates({ where, moods }) {
     out.push(c);
   };
   for (const { p, rule } of picked) add(fromWiki(p, rule, where.label, p.pageimage ? credits.get(p.pageimage.replace(/ /g, "_")) : undefined));
+  for (const x of extraPicked) {
+    const file = extraPhoto(x);
+    add(fromTags(x, where.label, file ? credits.get(file) : undefined));
+  }
   for (const x of places) {
     const file = photoOf(x);
     add(fromOsm(x, where.label, file ? credits.get(file) : undefined));
@@ -514,7 +831,8 @@ export async function freeFeatures(where) {
     osmByKind(where, "bar", 8, 10).catch(failed),
     osmByKind(where, "viewpoint", 20, 6).catch(failed),
   ]);
-  const count = (m) => sights.filter((x) => x.rule.moods.includes(m)).length;
+  const more = await overpassSights(where, 20).catch(() => []);
+  const count = (m) => sights.filter((x) => x.rule.moods.includes(m)).length + more.filter((x) => x.kind.moods.includes(m)).length;
   const moods = ["slow-food", "sights", "shopping"];
   if (beaches.length || count("beach")) moods.push("beach");
   if (count("heritage") >= 2) moods.push("heritage");

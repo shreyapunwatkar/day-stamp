@@ -13,7 +13,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildCandidates, photoInfo } from "./candidates.mjs";
 import {
-  cityPhotoFree, commonsNear, commonsThumbUrl, fetchCommonsImage, freeCandidates, freeFeatures, freeGeocode, freeNearby,
+  cityPhotoFree, commonsByName, commonsNear, commonsThumbUrl, fetchCommonsImage, freeCandidates, freeFeatures, freeGeocode, freeNearby,
 } from "./free.mjs";
 
 // The Maps key. Locally it comes from the server's environment (.env, never committed).
@@ -145,7 +145,7 @@ export async function textSearch(textQuery, center, max = 8) {
 
 // Finding the place: Nominatim for the free provider, Places Text Search for Google.
 async function geocode(q) {
-  if (FREE) return cached(`fgeo2:${q.toLowerCase()}`, () => freeGeocode(q));
+  if (FREE) return cached(`fgeo3:${q.toLowerCase()}`, () => freeGeocode(q));
   return googleGeocode(q);
 }
 
@@ -185,7 +185,7 @@ app.get("/api/features", route(async (req) => {
   if (!place) throw new Unavailable("Type a place first.", 400, "bad_request");
   if (!FREE) return { moods: null };
   const where = await geocode(place);
-  const f = await cached(`ffeat:${where.lat.toFixed(3)},${where.lng.toFixed(3)}`, () => freeFeatures(where));
+  const f = await cached(`ffeat5:${where.lat.toFixed(3)},${where.lng.toFixed(3)}`, () => freeFeatures(where));
   return { label: where.label, moods: f.moods, partial: f.partial || undefined };
 }));
 
@@ -211,7 +211,7 @@ app.get("/api/candidates", route(async (req) => {
       } catch {}
     }
     const wanted = [...new Set(moods)].sort().join(",");
-    const { candidates, partial } = await cached(`fcand3:${where.lat.toFixed(3)},${where.lng.toFixed(3)}:${wanted}`, () => freeCandidates({ where, moods }));
+    const { candidates, partial } = await cached(`fcand7:${where.lat.toFixed(3)},${where.lng.toFixed(3)}:${wanted}`, () => freeCandidates({ where, moods }));
     if (candidates.length < 3) throw new Unavailable(`OpenStreetMap and Wikipedia have too few places for ${where.label} to build a plan.`, 404, "not_found");
     const photo = await cached(`fphoto2:${where.label.toLowerCase()}`, () => freeCityPhoto(where));
     return {
@@ -251,7 +251,10 @@ app.get("/api/placephoto", route(async (req) => {
     throw new Unavailable("Bad place.", 400, "bad_request");
   }
   // Remembered for a day, including "none found"; a failed lookup isn't remembered.
-  const p = await cached(`pph:${lat.toFixed(4)},${lng.toFixed(4)}:${type}:${name.toLowerCase()}`, async () => (await commonsNear({ lat, lng }, name, type)) ?? null);
+  const place = String(req.query.place || "").trim().slice(0, 80);
+  // A photo taken at the place; else one found by its name (food places only nearby, so a dish photo isn't from elsewhere).
+  const p = await cached(`pph4:${lat.toFixed(4)},${lng.toFixed(4)}:${type}:${name.toLowerCase()}`, async () =>
+    (await commonsNear({ lat, lng }, name, type)) ?? (type === "food" ? null : (await commonsByName({ lat, lng }, name, place)) ?? null));
   if (!p?.name) throw new Unavailable("No photo found.", 404, "not_found");
   return p;
 }));

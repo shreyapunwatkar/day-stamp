@@ -255,9 +255,8 @@ describe("photos taken at a stop", () => {
     const r = await realFetch(`${base}/api/placephoto?lat=14.5401&lng=74.3166&name=${encodeURIComponent("Shree Shakti Cafe")}&type=food`);
     expect(r.status).toBe(200);
     expect(await r.json()).toMatchObject({ name: "commons:Shree_Shakti_Cafe_front.jpg", source: "commons", credit: "B", license: "CC BY-SA 4.0" });
-    // A beach takes the nearest real photo (not the map).
-    const beach = await (await realFetch(`${base}/api/placephoto?lat=14.5402&lng=74.3166&name=Om%20Beach&type=view`)).json();
-    expect(beach.name).toBe("commons:Busy_street_corner.jpg");
+    // A beach with only unrelated photos nearby (a street, a map) gets none: a wrong photo is worse than the drawing.
+    expect((await realFetch(`${base}/api/placephoto?lat=14.5402&lng=74.3166&name=Om%20Beach&type=view`)).status).toBe(404);
     // A restaurant with only an unrelated street photo nearby gets none (the card keeps its drawing).
     expect((await realFetch(`${base}/api/placephoto?lat=15.1&lng=74.3&name=Pai%20Restaurant&type=food`)).status).toBe(404);
     expect((await realFetch(`${base}/api/placephoto?lat=abc&lng=74.3&name=X&type=food`)).status).toBe(400);
