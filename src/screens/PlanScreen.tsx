@@ -7,9 +7,26 @@ import { sceneFor } from "../lib/scene";
 import { FactList, legText } from "../components/Trust";
 import { NavBar } from "../components/NavBar";
 import { generalBanner } from "../lib/general";
+import { placePhoto } from "../lib/api";
 
-function Ticket({ stop, n, sample, onStamp }: { stop: Stop; n: number; sample: boolean; onStamp: () => void }) {
+/** Stops already looked up this session, found or not, so a miss isn't asked again. */
+const tried = new Set<string>();
+
+function Ticket({ stop, n, sample, onStamp, findPhoto }: { stop: Stop; n: number; sample: boolean; onStamp: () => void; findPhoto: boolean }) {
   const general = stop.candidateId.startsWith("gen-");
+  const { attachPhoto } = useApp();
+  // A stop from free map data with no photo: look for a free photo taken at the spot, once.
+  const { id, lat, lng, name, type } = stop;
+  const has = !!stop.photo?.name;
+  useEffect(() => {
+    const key = `${id}:${lat},${lng}`;
+    if (!findPhoto || general || has || tried.has(key)) return;
+    tried.add(key);
+    placePhoto({ lat, lng, name, type })
+      .then((p) => { if (p?.name) attachPhoto(id, p); })
+      // "None found" is final; a busy service is asked again next time the plan opens.
+      .catch((e: { code?: string }) => { if (e?.code !== "not_found") tried.delete(key); });
+  }, [findPhoto, general, has, id, lat, lng, name, type, attachPhoto]);
   return (
     <article className={`ticket${stop.stamped ? " stamped" : ""}`} aria-label={`Stop ${n}: ${stop.name}`}>
       <StopPhoto photo={stop.photo} name={stop.name} type={stop.type} />
@@ -134,7 +151,7 @@ export function PlanScreen() {
                   )}
                 </div>
               )}
-              <Ticket stop={s} n={i + 1} sample={plan.origin === "sample"} onStamp={() => toggleStamp(s.id)} />
+              <Ticket stop={s} n={i + 1} sample={plan.origin === "sample"} findPhoto={plan.origin === "open"} onStamp={() => toggleStamp(s.id)} />
             </div>
           ))}
           <div style={{ flex: "none", width: 1 }} />

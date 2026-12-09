@@ -73,3 +73,14 @@ describe("evening plans", () => {
     expect(dinner).toBeTruthy();
   });
 });
+
+describe("back buttons", () => {
+  it("Setup has ← Home, which goes to Home", async () => {
+    await openAsGuest();
+    await userEvent.click(screen.getByRole("button", { name: "Back to Home" }));
+    expect(await screen.findByRole("button", { name: /plan a new trip/i })).toBeTruthy();
+    // Profile has one too.
+    await userEvent.click(screen.getByRole("button", { name: "Profile" }));
+    expect(screen.getByRole("button", { name: "Back to Home" })).toBeTruthy();
+  });
+});

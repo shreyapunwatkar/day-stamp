@@ -229,6 +229,43 @@ export async function fetchCommonsImage(url) {
   });
 }
 
+/**
+ * A freely licensed Commons photo taken at this spot, for a place that has no photo of its own.
+ * Commons files carry the camera position; this searches near the place and picks:
+ * a file whose title shares a word with the place name first; for food only that, or a file that
+ * is plainly of a restaurant or café (a random street photo would mislead); for others the nearest.
+ */
+export async function commonsNear(at, name, type) {
+  const j = await commons({
+    generator: "geosearch",
+    ggscoord: `${Number(at.lat).toFixed(5)}|${Number(at.lng).toFixed(5)}`,
+    ggsradius: type === "food" ? "100" : "400",
+    ggsnamespace: "6",
+    ggslimit: "20",
+    prop: "imageinfo",
+    iiprop: "extmetadata|mime",
+    iiextmetadatafilter: "Artist|LicenseShortName",
+  });
+  const STOP = new Set(["the", "and", "near", "main", "city", "road", "street", "shop", "new", "old", "of", "de", "la", "le"]);
+  const words = String(name).toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((w) => w.length >= 4 && !STOP.has(w));
+  const FOODISH = /restaurant|cafe|café|coffee|food|dhaba|bakery|kitchen|thali|dosa|biryani|meal|juice|sweets|bhavan/i;
+  const pages = (j.query?.pages ?? [])
+    .filter((p) => p.imageinfo?.[0] && /^image\/(jpeg|png|webp)$/.test(p.imageinfo[0].mime) && !NOT_A_PHOTO.test(p.title))
+    .sort((a, b) => (a.index ?? 0) - (b.index ?? 0));
+  const named = pages.find((p) => words.some((w) => p.title.toLowerCase().includes(w)));
+  const pick = named ?? (type === "food" ? pages.find((p) => FOODISH.test(p.title)) : pages[0]);
+  if (!pick) return undefined;
+  const info = pick.imageinfo[0];
+  const file = pick.title.replace(/^File:/, "").replace(/ /g, "_");
+  return {
+    name: `commons:${file}`,
+    source: "commons",
+    credit: strip(info.extmetadata?.Artist?.value).slice(0, 80) || undefined,
+    license: strip(info.extmetadata?.LicenseShortName?.value).slice(0, 40) || undefined,
+    creditUri: `https://commons.wikimedia.org/wiki/File:${encodeURIComponent(file)}`,
+  };
+}
+
 /** Maps, flags, seals and logos aren't photos of the place. */
 const NOT_A_PHOTO = /(map|locator|location|flag|seal|logo|emblem|coat[_ ]of[_ ]arms|\.svg)/i;
 

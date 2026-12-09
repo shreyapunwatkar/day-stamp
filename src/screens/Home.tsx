@@ -16,7 +16,7 @@ export function Home() {
       <h1 className="display" style={{ margin: "34px 0 12px" }}>
         Welcome back, <em>{first}</em>
       </h1>
-      <p className="muted" style={{ margin: "0 2px 26px", fontSize: 15, lineHeight: 1.5 }}>
+      <p className="muted" style={{ margin: "0 2px 26px", fontSize: 14, lineHeight: 1.5 }}>
         Tell us where and for how long, and you'll get a day plan that fits.
       </p>
 

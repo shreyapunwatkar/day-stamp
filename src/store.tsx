@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { PLAN_VERSION, normalizeMoods, type Mood, type Plan, type SavedNearby, type TripInput } from "./lib/types";
+import { PLAN_VERSION, normalizeMoods, type Mood, type Plan, type PlacePhotoRef, type SavedNearby, type TripInput } from "./lib/types";
 import { applyTheme, loadTheme, nextTheme, type Theme } from "./lib/themes";
 import { generatePlan } from "./lib/generate";
 import { applyIntent, type Intent } from "./lib/edits";
@@ -220,6 +220,12 @@ function useAppState() {
     days: p.days.map((d) => ({ ...d, stops: d.stops.map((s) => (s.id === stopId ? { ...s, stamped: !s.stamped } : s)) })),
   })), [updatePlan]);
 
+  // A photo found later for a stop (free map data) is kept in the trip, so it is looked up once.
+  const attachPhoto = useCallback((stopId: string, photo: PlacePhotoRef) => updatePlan((p) => ({
+    ...p,
+    days: p.days.map((d) => ({ ...d, stops: d.stops.map((s) => (s.id === stopId && !s.photo?.name ? { ...s, photo } : s)) })),
+  })), [updatePlan]);
+
   const checkIn = useCallback((stopId: string) => updatePlan((p) => ({ ...p, checkedInStopId: stopId })), [updatePlan]);
 
   const toggleNearby = useCallback((n: SavedNearby) => updatePlan((p) => {
@@ -381,7 +387,7 @@ function useAppState() {
   const deviceTrips = guestPlans.length + (plan && !guestPlans.some((p) => p.id === plan.id) ? 1 : 0);
 
   return {
-    theme, setTheme, input, setInput, plan, updatePlan, screen, go, day, setDay, stopIdx, setStopIdx,
+    theme, setTheme, input, setInput, plan, updatePlan, attachPhoto, screen, go, day, setDay, stopIdx, setStopIdx,
     sheet, setSheet, gen, startPlan, changeMoods, edit, toggleStamp, checkIn, toggleNearby,
     user, account, savedPlans, continueLastTrip, newTrip, deleteTrip, deviceTrips, onSignedIn, continueAsGuest, openSaved, signOut, toast, setToast,
     authReady, retry: () => run(input), online, needConnection, retryConnection, leaveOffline,

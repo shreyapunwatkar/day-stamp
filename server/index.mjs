@@ -13,7 +13,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildCandidates, photoInfo } from "./candidates.mjs";
 import {
-  cityPhotoFree, commonsThumbUrl, fetchCommonsImage, freeCandidates, freeFeatures, freeGeocode, freeNearby,
+  cityPhotoFree, commonsNear, commonsThumbUrl, fetchCommonsImage, freeCandidates, freeFeatures, freeGeocode, freeNearby,
 } from "./free.mjs";
 
 // The Maps key. Locally it comes from the server's environment (.env, never committed).
@@ -239,6 +239,21 @@ app.get("/api/candidates", route(async (req) => {
     candidates,
     photo: photoInfo(cityPhoto),
   };
+}));
+
+// A photo taken at a stop that has none (free provider only): asked by the app for stops in a plan.
+app.get("/api/placephoto", route(async (req) => {
+  const lat = Number(req.query.lat), lng = Number(req.query.lng);
+  const name = String(req.query.name || "").trim().slice(0, 120);
+  const type = String(req.query.type || "");
+  if (!FREE) throw new Unavailable("Not available.", 404, "not_found");
+  if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180 || !name || !["sight", "food", "view", "walk"].includes(type)) {
+    throw new Unavailable("Bad place.", 400, "bad_request");
+  }
+  // Remembered for a day, including "none found"; a failed lookup isn't remembered.
+  const p = await cached(`pph:${lat.toFixed(4)},${lng.toFixed(4)}:${type}:${name.toLowerCase()}`, async () => (await commonsNear({ lat, lng }, name, type)) ?? null);
+  if (!p?.name) throw new Unavailable("No photo found.", 404, "not_found");
+  return p;
 }));
 
 app.get("/api/cityphoto", route(async (req) => {

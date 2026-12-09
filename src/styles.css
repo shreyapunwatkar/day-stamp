@@ -131,7 +131,7 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 .display {
   margin: 0;
   font-weight: 800;
-  font-size: 28px;
+  font-size: 26px;
   line-height: 1;
   letter-spacing: -0.045em;
 }
@@ -141,7 +141,7 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
   font-weight: 400;
   letter-spacing: -0.01em;
 }
-.display em { display: block; font-size: 34px; margin-left: -4px; }
+.display em { display: block; font-size: 31px; margin-left: -4px; }
 .display.inline em { display: inline; font-size: 1.12em; margin: 0; }
 .muted { color: var(--ink-3); }
 .small { font-size: 12px; line-height: 1.45; }
@@ -317,7 +317,7 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 .postcard .photo .credit.drawn { background: rgba(255, 255, 255, 0.7); color: #44475c; }
 .postcard .photo-top { position: absolute; top: 10px; left: 10px; right: 10px; display: flex; justify-content: space-between; z-index: 2; }
 .postcard .photo-top .pill { background: rgba(255,255,255,.92); color: #12131f; border-color: transparent; backdrop-filter: none; }
-.postcard h1 { margin: 16px 6px 2px; font-size: 24px; line-height: 1.05; color: var(--postcard-ink); }
+.postcard h1 { margin: 14px 6px 2px; font-size: 22px; line-height: 1.05; color: var(--postcard-ink); }
 .postcard .sub { margin: 0 6px; }
 
 /* ---------- Day chips ---------- */
@@ -359,16 +359,16 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 .ticket.stamped { outline: 2px solid var(--ok); outline-offset: -2px; }
 .ticket .top { display: flex; justify-content: space-between; gap: 10px; }
 .ticket .kind { color: var(--postcard-ink); }
-.ticket h3 { margin: 6px 0 0; font-size: 19px; line-height: 1.05; }
+.ticket h3 { margin: 6px 0 0; font-size: 18px; line-height: 1.05; }
 .ticket .badge { flex: none; width: 46px; height: 52px; border-radius: 4px; background: rgba(34, 56, 154, 0.1); color: var(--postcard-ink); display: grid; place-items: center; font-weight: 700; outline: 2px dotted rgba(34,56,154,.25); outline-offset: 2px; }
-.ticket .when { display: flex; gap: 8px; align-items: center; margin-top: 10px; font-size: 13px; font-weight: 600; }
+.ticket .when { display: flex; gap: 8px; align-items: center; margin-top: 10px; font-size: 12.5px; font-weight: 600; }
 .ticket .when .dot { width: 4px; height: 4px; border-radius: 50%; background: var(--ink-3); }
-.ticket .reason { margin: 10px 0 0; font-size: 13px; line-height: 1.45; color: var(--ink-2); }
+.ticket .reason { margin: 10px 0 0; font-size: 12.5px; line-height: 1.45; color: var(--ink-2); }
 .perf { position: relative; margin: 14px -14px; border-top: 2px dashed var(--perf); }
 .perf::before, .perf::after { content: ""; position: absolute; top: -10px; width: 18px; height: 18px; border-radius: 50%; background: var(--bg); }
 .perf::before { left: -14px; }
 .perf::after { right: -14px; }
-.fallback { font-size: 12.5px; line-height: 1.45; color: var(--ink-2); margin: 0; }
+.fallback { font-size: 12px; line-height: 1.45; color: var(--ink-2); margin: 0; }
 .fallback + .fallback { margin-top: 6px; }
 .fallback b { color: var(--ink); font-weight: 600; }
 .ticket .foot { display: flex; justify-content: space-between; align-items: flex-end; gap: 8px; margin-top: 14px; }
@@ -413,13 +413,13 @@ details.facts-wrap summary { cursor: pointer; font-size: 12px; font-weight: 600;
 .list-row + .list-row { margin-top: 12px; }
 .radio { flex: none; width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--ink); display: grid; place-items: center; }
 .list-row[aria-checked="true"] .radio { background: var(--accent); border-color: var(--ink); }
-.list-row .name { flex: 1; font-weight: 600; font-size: 14.5px; }
+.list-row .name { flex: 1; font-weight: 600; font-size: 14px; }
 .list-row .meta { font-size: 11px; letter-spacing: 0.14em; font-weight: 600; color: var(--ink-3); }
 .card { padding: 18px 20px; }
 .card + .card { margin-top: 14px; }
 .near-card { display: flex; gap: 12px; align-items: center; }
 .near-card .info { flex: 1; min-width: 0; }
-.near-card h3 { margin: 0; font-size: 16px; }
+.near-card h3 { margin: 0; font-size: 15px; }
 .near-card p { margin: 4px 0 0; font-size: 12.5px; color: var(--ink-2); }
 .save-btn { flex: none; width: 66px; height: 66px; border-radius: 50%; background: var(--strong); color: var(--on-strong); font-weight: 600; font-size: 13px; }
 .save-btn[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
@@ -441,7 +441,7 @@ details.facts-wrap summary { cursor: pointer; font-size: 12px; font-weight: 600;
   animation: rise 0.28s cubic-bezier(.2,.8,.2,1);
 }
 .sheet .handle { width: 44px; height: 5px; border-radius: 999px; background: var(--perf); margin: 0 auto 14px; }
-.sheet h2 { margin: 0; font-size: 21px; }
+.sheet h2 { margin: 0; font-size: 20px; }
 .sheet .head { display: flex; justify-content: space-between; align-items: center; position: sticky; top: -10px; z-index: 2; background: var(--bg); padding: 6px 0; }
 .option { display: block; width: 100%; text-align: left; padding: 14px 18px; border-radius: 18px; background: var(--card-strong); border: 1px solid var(--card-border); box-shadow: var(--shadow); }
 .option + .option { margin-top: 10px; }
@@ -466,7 +466,7 @@ details.facts-wrap summary { cursor: pointer; font-size: 12px; font-weight: 600;
 .gen .node { fill: var(--ink); }
 .gen .goal { fill: var(--accent); stroke: var(--ink); stroke-width: 3; animation: pulse 1.6s ease-in-out infinite; transform-origin: center; transform-box: fill-box; }
 .gen .traveller { fill: var(--accent); stroke: var(--ink); stroke-width: 2; }
-.gen h1 { margin: 36px 0 6px; font-size: 28px; }
+.gen h1 { margin: 36px 0 6px; font-size: 26px; }
 .progress { height: 4px; border-radius: 999px; background: var(--track); margin: 22px 30px 0; overflow: hidden; }
 .progress span { display: block; height: 100%; background: var(--strong); transition: width 0.5s ease; }
 @keyframes march { to { stroke-dashoffset: -22; } }
@@ -498,10 +498,10 @@ details.facts-wrap summary { cursor: pointer; font-size: 12px; font-weight: 600;
   background: var(--strong); color: var(--on-strong); font-weight: 700; font-size: 16px; box-shadow: var(--shadow); }
 .avatar.big { width: 56px; height: 56px; font-size: 23px; font-family: "Instrument Serif", Georgia, serif; font-style: italic; font-weight: 400; }
 .profile-card { display: flex; align-items: center; gap: 16px; padding: 18px 20px; border-radius: 26px; margin-top: 26px; }
-.profile-name { margin: 0; font-size: 23px; line-height: 1.05; overflow-wrap: anywhere; }
+.profile-name { margin: 0; font-size: 21px; line-height: 1.05; overflow-wrap: anywhere; }
 .trip-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
 .trip-row { display: flex; align-items: center; gap: 10px; padding: 10px 14px 10px 10px; border-radius: 22px; min-height: 64px; }
-.trip-open { min-height: 44px; flex: 1; min-width: 0; display: flex; align-items: center; justify-content: space-between; text-align: left; font-weight: 600; font-size: 15px; }
+.trip-open { min-height: 44px; flex: 1; min-width: 0; display: flex; align-items: center; justify-content: space-between; text-align: left; font-weight: 600; font-size: 14px; }
 .trip-open .name small { display: block; font-weight: 500; color: var(--ink-3); font-size: 12px; margin-top: 2px; }
 .trip-actions { display: flex; gap: 6px; flex: none; }
 .trip-confirm { flex: 1; display: grid; gap: 8px; }
@@ -536,3 +536,6 @@ details.facts-wrap summary { cursor: pointer; font-size: 12px; font-weight: 600;
 /* Credit for free map data (OpenStreetMap asks for it wherever its data is shown). */
 .attribution { margin: 10px 4px 0; font-size: 11.5px; line-height: 1.45; }
 .attribution a { color: inherit; }
+
+/* "← Back" at the top of a screen, clear of the corner stamp. */
+.back-row { display: flex; margin: 14px 0 0; position: relative; z-index: 2; }

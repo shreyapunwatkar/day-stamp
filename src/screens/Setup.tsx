@@ -1,3 +1,4 @@
+import { BackButton } from "../components/BackButton";
 import { useEffect, useState } from "react";
 import { useApp } from "../store";
 import { mapsSource, placeFeatures, type MapsSource } from "../lib/api";
@@ -62,7 +63,8 @@ export function Setup() {
       {/* The one decorative element, top right, clear of the heading and the form. */}
       {/* The typed place's photo as a stamp (a default place before anything is typed). */}
       <PhotoStamp place={place} />
-      <p className="eyebrow" style={{ marginTop: 18 }}>New trip</p>
+      <BackButton to="home" label="Home" />
+      <p className="eyebrow" style={{ marginTop: 14 }}>New trip</p>
       <h1 className="display" style={{ margin: "26px 0 16px" }}>
         Where are <em>you going?</em>
       </h1>

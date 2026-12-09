@@ -62,6 +62,14 @@ export const geocode = (q: string) =>
   call<{ label: string; lat: number; lng: number }>(`/api/geocode?q=${encodeURIComponent(q)}`, undefined, `geo:${q.toLowerCase()}`);
 
 
+/** A free photo taken at this spot, for a stop that has none (free map data only). */
+export const placePhoto = (s: { lat: number; lng: number; name: string; type: string }) =>
+  call<PlacePhotoRef>(
+    `/api/placephoto?lat=${s.lat.toFixed(5)}&lng=${s.lng.toFixed(5)}&name=${encodeURIComponent(s.name)}&type=${s.type}`,
+    undefined,
+    `pph:${s.lat.toFixed(4)},${s.lng.toFixed(4)}:${s.type}:${s.name.toLowerCase()}`,
+  );
+
 export const cityPhoto = (q: string) =>
   call<PlacePhotoRef>(`/api/cityphoto?q=${encodeURIComponent(q)}`, undefined, `photo:${q.toLowerCase()}`);
 

@@ -64,6 +64,17 @@ function answer(url: URL): Response {
       return Response.json({ query: { redirects, pages } });
     }
   }
+  if (url.hostname === "commons.wikimedia.org" && p.get("generator") === "geosearch") {
+    // Photos taken near a spot: a street scene nearest, then a photo named after the café, and a map.
+    const info = (who: string) => [{ mime: "image/jpeg", extmetadata: { Artist: { value: who }, LicenseShortName: { value: "CC BY-SA 4.0" } } }];
+    const near = p.get("ggscoord")!.startsWith("14.5");
+    const pages = near ? [
+      { title: "File:Busy street corner.jpg", index: 1, imageinfo: info("A") },
+      { title: "File:Shree Shakti Cafe front.jpg", index: 2, imageinfo: info("B") },
+      { title: "File:Gokarna locator map.png", index: 0, imageinfo: info("C") },
+    ] : [{ title: "File:Some street.jpg", index: 1, imageinfo: info("D") }];
+    return Response.json({ query: { pages } });
+  }
   if (url.hostname === "commons.wikimedia.org") {
     const titles = (p.get("titles") ?? "").split("|").map((t) => t.replace(/^File:/, ""));
     const pages = titles.map((f) => (COMMONS[f]
@@ -236,5 +247,19 @@ describe("finding the place", () => {
     const goa = { category: "boundary", type: "administrative", addresstype: "state", name: "Goa" };
     expect(pickPlace([goa, { category: "place", type: "town", name: "Panaji" }], "Goa")).toBe(goa);
     expect(pickPlace([city, state], "Puducherry")).toBe(city);
+  });
+});
+
+describe("photos taken at a stop", () => {
+  it("finds a free photo for a stop with none: named after the place first, never a map, and food only when it matches", async () => {
+    const r = await realFetch(`${base}/api/placephoto?lat=14.5401&lng=74.3166&name=${encodeURIComponent("Shree Shakti Cafe")}&type=food`);
+    expect(r.status).toBe(200);
+    expect(await r.json()).toMatchObject({ name: "commons:Shree_Shakti_Cafe_front.jpg", source: "commons", credit: "B", license: "CC BY-SA 4.0" });
+    // A beach takes the nearest real photo (not the map).
+    const beach = await (await realFetch(`${base}/api/placephoto?lat=14.5402&lng=74.3166&name=Om%20Beach&type=view`)).json();
+    expect(beach.name).toBe("commons:Busy_street_corner.jpg");
+    // A restaurant with only an unrelated street photo nearby gets none (the card keeps its drawing).
+    expect((await realFetch(`${base}/api/placephoto?lat=15.1&lng=74.3&name=Pai%20Restaurant&type=food`)).status).toBe(404);
+    expect((await realFetch(`${base}/api/placephoto?lat=abc&lng=74.3&name=X&type=food`)).status).toBe(400);
   });
 });

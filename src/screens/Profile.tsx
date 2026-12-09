@@ -1,3 +1,4 @@
+import { BackButton } from "../components/BackButton";
 import { useState } from "react";
 import { useApp } from "../store";
 import { TripList } from "../components/Trips";
@@ -17,7 +18,8 @@ export function Profile() {
 
   return (
     <main className="app has-tabs">
-      <section className="profile-card glass" aria-label="Profile" style={{ marginTop: 34 }}>
+      <BackButton to="home" label="Home" />
+      <section className="profile-card glass" aria-label="Profile" style={{ marginTop: 16 }}>
         <span className="avatar big" aria-hidden>{initial}</span>
         <div>
           <h1 className="serif profile-name">{account.name}</h1>
