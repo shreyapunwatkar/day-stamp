@@ -40,13 +40,31 @@ describe("start and end times", () => {
     await userEvent.click(screen.getByRole("button", { name: "Start time, 9:00 am" }));
     const sheet = screen.getByRole("dialog", { name: "Start time" });
     expect(within(sheet).getByRole("group", { name: "Night" })).toBeTruthy();
+    expect(within(sheet).getByRole("group", { name: "Early morning" })).toBeTruthy();
     await userEvent.click(within(sheet).getByRole("button", { name: "11:00 pm" }));
-    // The 8-hour day is cut to end at 6 am, the latest a day can go.
-    expect(screen.getByRole("button", { name: "End time, 6:00 am next day" })).toBeTruthy();
-    await userEvent.click(screen.getByRole("button", { name: "End time, 6:00 am next day" }));
+    // The 8-hour day keeps its length and now ends the next morning.
+    await userEvent.click(screen.getByRole("button", { name: "End time, 7:00 am next day" }));
     const endSheet = screen.getByRole("dialog", { name: "End time" });
-    await userEvent.click(within(within(endSheet).getByRole("group", { name: "After midnight" })).getByRole("button", { name: "2:00 am" }));
-    expect(JSON.parse(localStorage.getItem("dp.input") ?? "{}")).toMatchObject({ start: 23 * 60, hours: 3 });
+    // Start at 11 pm, end at 2 pm the next day.
+    await userEvent.click(within(within(endSheet).getByRole("group", { name: "Next day" })).getByRole("button", { name: "2:00 pm" }));
+    expect(JSON.parse(localStorage.getItem("dp.input") ?? "{}")).toMatchObject({ start: 23 * 60, hours: 15 });
+    expect(screen.getByRole("button", { name: "End time, 2:00 pm next day" })).toBeTruthy();
+  });
+
+  it("a day from 11 pm to 2 pm: night spots, a pause overnight, then the morning from 7 am", async () => {
+    const { generatePlan } = await import("../src/lib/generate");
+    const { fmtTime } = await import("../src/lib/planner");
+    const p = await generatePlan({ place: "Goa", days: 1, hours: 15, start: 23 * 60, moods: ["nightlife", "beach"] });
+    const stops = p.days[0].stops;
+    const late = stops.filter((s) => s.start % 1440 >= 22 * 60 || s.start % 1440 < 5 * 60);
+    const day = stops.filter((s) => s.start >= 24 * 60 + 7 * 60);
+    expect(late.length).toBeGreaterThan(0);
+    expect(day.length).toBeGreaterThan(0);
+    // Nothing between 3 am and 7 am, and the day ends by 2 pm the next day.
+    expect(stops.some((s) => s.start > 24 * 60 + 3 * 60 && s.start < 24 * 60 + 7 * 60)).toBe(false);
+    expect(Math.max(...stops.map((s) => s.start + s.minutes))).toBeLessThanOrEqual(24 * 60 + 14 * 60 + 10);
+    expect(p.notices.join(" ")).toMatch(/pauses/);
+    expect(stops.map((s) => fmtTime(s.start))[0]).toBe("23:00");
   });
 
   it("the planner starts and ends each day at the chosen times", () => {
@@ -59,9 +77,10 @@ describe("start and end times", () => {
     }
   });
 
-  it("lets a day run past midnight, ends it by 6 am, and rounds to half hours", () => {
+  it("lets a day run past midnight into the next day, up to 24 hours, and rounds to half hours", () => {
     expect(cleanInput({ place: "X", days: 1, hours: 10, start: 20 * 60 + 10, moods: [] })).toMatchObject({ start: 20 * 60, hours: 10 });
-    expect(cleanInput({ place: "X", days: 1, hours: 10, start: 23 * 60 + 10, moods: [] })).toMatchObject({ start: 23 * 60, hours: 7 });
+    expect(cleanInput({ place: "X", days: 1, hours: 15, start: 23 * 60 + 10, moods: [] })).toMatchObject({ start: 23 * 60, hours: 15 });
+    expect(cleanInput({ place: "X", days: 1, hours: 30, start: 8 * 60, moods: [] })).toMatchObject({ hours: 24 });
     expect(cleanInput({ place: "X", days: 1, hours: 6, moods: [] }).start).toBeUndefined();
   });
 

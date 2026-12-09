@@ -3,12 +3,12 @@ import { useEffect, useRef, useState } from "react";
 /** Every half hour from a to b, both included. */
 export const halfHours = (a: number, b: number) => Array.from({ length: Math.floor((b - a) / 30) + 1 }, (_, i) => a + i * 30);
 
-/** The latest a day can end: 6 am the next morning. */
-export const LATEST_END = 30 * 60;
+/** The longest a day can be: a full 24 hours, so it can start at any time and end at any time up to the next day. */
+export const MAX_HOURS = 24;
 
-/** "9:00 am", "1:30 pm", "12:00 noon", "12:00 midnight"; after midnight, "1:30 am". */
+/** "9:00 am", "1:30 pm", "12:00 noon", "12:00 midnight"; on the next day, "1:30 am", "2:00 pm". */
 export function clock(min: number): string {
-  if (min === 24 * 60) return "12:00 midnight";
+  if (min === 24 * 60 || min === 48 * 60) return "12:00 midnight";
   if (min > 24 * 60) min -= 24 * 60;
   if (min === 12 * 60) return "12:00 noon";
   const h = Math.floor(min / 60);
@@ -16,21 +16,19 @@ export function clock(min: number): string {
   return `${h % 12 || 12}:${m} ${h < 12 ? "am" : "pm"}`;
 }
 
-const DAY_FROM = 5 * 60; // the bar runs from 5 am...
-const DAY_TO = LATEST_END; // ...to 6 am the next morning
-
 const GROUPS = [
-  { label: "Morning", from: 0, to: 12 * 60 - 1 },
+  { label: "Early morning", from: 0, to: 5 * 60 - 1 },
+  { label: "Morning", from: 5 * 60, to: 12 * 60 - 1 },
   { label: "Afternoon", from: 12 * 60, to: 17 * 60 - 1 },
   { label: "Evening", from: 17 * 60, to: 21 * 60 - 1 },
   { label: "Night", from: 21 * 60, to: 24 * 60 },
-  { label: "After midnight", from: 24 * 60 + 1, to: LATEST_END },
+  { label: "Next day", from: 24 * 60 + 1, to: 48 * 60 },
 ];
 
 /**
  * Start and end of each day: one card with the two times large, a bar showing the day across the clock,
- * and an in-app sheet of time buttons (no phone dropdown). A day is 2 to 16 hours; it can start as late as 11:30 pm
- * and run past midnight, up to 6 am.
+ * and an in-app sheet of time buttons (no phone dropdown). A day starts at any half hour and lasts 2 to 24 hours,
+ * so it can run past midnight into the next day (start 11 pm, end 2 pm).
  */
 export function DayTimes({ start, hours, onChange }: { start: number; hours: number; onChange: (start: number, hours: number) => void }) {
   const end = start + hours * 60;
@@ -38,15 +36,19 @@ export function DayTimes({ start, hours, onChange }: { start: number; hours: num
 
   const pickStart = (s: number) => {
     // Keep the end time where it was when it still fits, else keep the length of the day.
-    const keepEnd = end - s >= 2 * 60 && end - s <= 16 * 60 && end <= LATEST_END;
-    const len = keepEnd ? (end - s) / 60 : Math.min(hours, (LATEST_END - s) / 60);
-    onChange(s, Math.max(2, len));
+    const keepEnd = end - s >= 2 * 60 && end - s <= MAX_HOURS * 60;
+    onChange(s, keepEnd ? (end - s) / 60 : Math.min(Math.max(2, hours), MAX_HOURS));
   };
   const pickEnd = (e: number) => onChange(start, (e - start) / 60);
 
-  const pos = (m: number) => ((m - DAY_FROM) / (DAY_TO - DAY_FROM)) * 100;
+  // The bar shows one day, midnight to midnight, or two when the day runs into the next.
+  const span = end > 24 * 60 ? 48 * 60 : 24 * 60;
+  const pos = (m: number) => (m / span) * 100;
   const left = pos(start);
-  const width = ((end - start) / (DAY_TO - DAY_FROM)) * 100;
+  const width = ((end - start) / span) * 100;
+  const marks = span > 24 * 60
+    ? [[12 * 60, "noon"], [24 * 60, "midnight"], [36 * 60, "noon"]] as const
+    : [[6 * 60, "6 am"], [12 * 60, "noon"], [18 * 60, "6 pm"]] as const;
   const len = hours % 1 ? `${Math.floor(hours)} h 30 min` : `${hours} h`;
 
   return (
@@ -68,20 +70,18 @@ export function DayTimes({ start, hours, onChange }: { start: number; hours: num
       </div>
       <div className="day-bar" aria-hidden>
         <span className="fill" style={{ left: `${left}%`, width: `${width}%` }} />
-        <span className="tick" style={{ left: `${pos(12 * 60)}%` }} />
-        <span className="tick" style={{ left: `${pos(24 * 60)}%` }} />
+        {marks.map(([m]) => <span key={m} className="tick" style={{ left: `${pos(m)}%` }} />)}
       </div>
       <div className="day-bar-labels small muted" aria-hidden>
-        <span style={{ left: 0 }}>5 am</span>
-        <span style={{ left: `${pos(12 * 60)}%` }}>noon</span>
-        <span style={{ left: `${pos(24 * 60)}%` }}>midnight</span>
-        <span style={{ right: 0 }}>6 am</span>
+        <span style={{ left: 0 }}>{span > 24 * 60 ? "Day 1" : "12 am"}</span>
+        {marks.map(([m, label]) => <span key={m} style={{ left: `${pos(m)}%` }}>{label}</span>)}
+        <span style={{ right: 0 }}>{span > 24 * 60 ? "Day 2" : "12 am"}</span>
       </div>
       {open && (
         <TimeSheet
           title={open === "start" ? "Start time" : "End time"}
           value={open === "start" ? start : end}
-          options={open === "start" ? halfHours(5 * 60, 23 * 60 + 30) : halfHours(start + 2 * 60, Math.min(start + 16 * 60, LATEST_END))}
+          options={open === "start" ? halfHours(0, 23 * 60 + 30) : halfHours(start + 2 * 60, start + MAX_HOURS * 60)}
           onPick={(m) => { (open === "start" ? pickStart : pickEnd)(m); setOpen(undefined); }}
           onClose={() => setOpen(undefined)}
         />

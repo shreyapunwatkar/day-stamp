@@ -199,7 +199,7 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 .day-bar .tick { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--card-strong); opacity: .8; }
 .day-bar-labels { position: relative; height: 15px; margin-top: 6px; font-size: 11px; }
 .day-bar-labels span { position: absolute; top: 0; white-space: nowrap; }
-.day-bar-labels span:nth-child(2), .day-bar-labels span:nth-child(3) { transform: translateX(-50%); }
+.day-bar-labels span:not(:first-child):not(:last-child) { transform: translateX(-50%); }
 .time-sheet .time-group { margin-top: 16px; }
 .time-sheet .time-group .eyebrow { margin: 0 2px 8px; }
 .time-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }

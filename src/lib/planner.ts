@@ -59,6 +59,14 @@ const LUNCH_UNTIL = 14 * 60 + 30;
 const DINNER_FROM = 19 * 60;
 /** From 10 pm most sights, shops and lunch places are shut: only night spots and late food fit. */
 const LATE = 22 * 60;
+/** Minutes after midnight on whatever day: a day that runs past midnight goes on to 1500 (1 am the next day) and beyond. */
+const tod = (t: number) => ((t % 1440) + 1440) % 1440;
+/** Late at night: 10 pm to 5 am. */
+const isLate = (t: number) => tod(t) >= LATE || tod(t) < 5 * 60;
+/** The small hours, 2:30 to 7 am: nothing is planned then, not even night spots. */
+const asleep = (t: number) => tod(t) >= 2 * 60 + 30 && tod(t) < 7 * 60;
+/** Whether the day from a to b includes the clock time m (on its first or second day). */
+const covers = (a: number, b: number, from: number, to: number) => [0, 1440].some((k) => a <= from + k && b >= to + k);
 const lateOk = (c: Candidate) =>
   !/sunset/i.test(c.name) && (c.moods.includes("nightlife") || (c.type === "food" && c.meal !== "lunch"));
 
@@ -78,7 +86,7 @@ function moodScore(c: Candidate, moods: Mood[]): number {
 }
 
 function slotFit(c: Candidate, t: number): number {
-  const h = t / 60;
+  const h = tod(t) / 60;
   switch (c.slot) {
     case "morning": return h < 11.5 ? 2 : h < 13 ? 0 : -3;
     case "midday": return h >= 11 && h < 15 ? 2 : 0;
@@ -90,7 +98,7 @@ function slotFit(c: Candidate, t: number): number {
 
 /** General stops have no real hours to go on, so their time of day is a hard rule ("a sunset spot" only in the evening). */
 export function generalSlotOk(c: Candidate, t: number): boolean {
-  const h = t / 60;
+  const h = tod(t) / 60;
   switch (c.slot) {
     case "morning": return h < 12;
     case "afternoon": return h >= 12 && h < 18;
@@ -113,6 +121,8 @@ export interface PlanContext {
 
 interface Pick {
   c: Candidate;
+  /** Minutes paused overnight before going to this stop. */
+  wait?: number;
   leg?: Leg;
   minutes: number;
   short: boolean;
@@ -127,13 +137,17 @@ export function planDays(input: TripInput, ctx: PlanContext): { days: Day[]; not
     const stops = planOneDay(input, ctx, used, d);
     days.push({ index: d, stops });
   }
-  const lunchSpan = dayStartMinutes(input) <= 13 * 60 && dayStartMinutes(input) + input.hours * 60 >= 13 * 60 + 30;
+  const lunchSpan = covers(dayStartMinutes(input), dayStartMinutes(input) + input.hours * 60, 13 * 60, 13 * 60 + 30);
   const noLunch = lunchSpan ? days.filter((d) => d.stops.length > 1 && !d.stops.some((s) => s.type === "food" && s.meal !== "dinner")) : [];
   if (noLunch.length) {
     notices.push(`Day ${noLunch.map((d) => d.index + 1).join(", ")} has no lunch stop nearby. Tap "Change it" to add one.`);
   }
-  if (dayStartMinutes(input) + input.hours * 60 > LATE) {
+  const s0 = dayStartMinutes(input);
+  if (Array.from({ length: input.hours * 2 }, (_, i) => s0 + i * 30).some(isLate)) {
     notices.push("Late at night many places close early or change hours. Check each stop before you go, and plan a safe ride back.");
+  }
+  if (input.hours >= 8 && Array.from({ length: input.hours * 2 }, (_, i) => s0 + i * 30).some((m) => tod(m) === 3 * 60)) {
+    notices.push("Overnight the plan pauses: places are shut in the small hours, so it picks up again at 7 am.");
   }
   const thin = days.filter((d) => d.stops.length < 2).length;
   if (thin) {
@@ -166,7 +180,7 @@ function planOneDay(input: TripInput, ctx: PlanContext, used: Set<string>, dayIn
       const leg = here && !(c.origin === "general" && !picks.length && !hotel) ? legBetween(here, c) : undefined;
       const travel = leg?.minutes ?? 0;
       if (c.origin === "general" && !generalSlotOk(c, t + travel)) continue;
-      if (t + travel >= LATE && !lateOk(c)) continue;
+      if (asleep(t + travel) || (isLate(t + travel) && !lateOk(c))) continue;
       let minutes = c.minutes;
       const shortMin = c.shortMinutes;
       let short = false;
@@ -192,17 +206,18 @@ function planOneDay(input: TripInput, ctx: PlanContext, used: Set<string>, dayIn
   if (!here) {
     const seed = choose((c) => c.type !== "food" && moodScore(c, input.moods) > 0, false) ??
       choose((c) => c.type !== "food", false);
-    if (!seed) return [];
-    here = seed.c;
+    // None fits at this hour (a day starting late at night): start from the centre and pick as the hours allow.
+    if (seed) here = seed.c;
   }
 
-  for (let guard = 0; guard < 20 && t < end - 15; guard++) {
+  let wait = 0; // minutes paused overnight before the next stop
+  for (let guard = 0; guard < 40 && t < end - 15; guard++) {
     let p: Pick | undefined;
-    const lunchSpan = start <= 13 * 60 && end >= 13 * 60 + 30;
-    if (!hadLunch && lunchSpan && t >= LUNCH_FROM && t <= LUNCH_UNTIL) {
+    const lunchSpan = covers(start, end, 13 * 60, 13 * 60 + 30);
+    if (!hadLunch && lunchSpan && tod(t) >= LUNCH_FROM && tod(t) <= LUNCH_UNTIL) {
       p = choose((c) => c.meal === "lunch", true) ?? choose((c) => c.type === "food" && c.meal !== "dinner", true);
       if (p) hadLunch = true;
-    } else if (!hadDinner && t >= (pool[0]?.origin === "general" ? 18 * 60 : DINNER_FROM) && end - t >= 60) {
+    } else if (!hadDinner && tod(t) >= (pool[0]?.origin === "general" ? 18 * 60 : DINNER_FROM) && end - t >= 60) {
       // A dinner place first; else any restaurant (free map data marks restaurants as lunch places).
       p = choose((c) => c.meal === "dinner" || (c.type === "food" && c.slot === "evening"), true) ??
         choose((c) => c.type === "food" && c.meal === "lunch", true);
@@ -210,15 +225,21 @@ function planOneDay(input: TripInput, ctx: PlanContext, used: Set<string>, dayIn
     }
     if (!p) {
       // General plans always allow one afternoon break, so the day can reach its evening stops.
-      const snackOk = (wantsFood || pool[0]?.origin === "general") && snacks < 1 && t >= 15 * 60 && t < 18 * 60;
+      const snackOk = (wantsFood || pool[0]?.origin === "general") && snacks < 1 && tod(t) >= 15 * 60 && tod(t) < 18 * 60;
       p =
         choose((c) => (c.type !== "food" || (snackOk && c.meal === "snack")) && moodScore(c, input.moods) > 0, true) ??
         choose((c) => c.type !== "food", true);
       if (p?.c.meal === "snack") snacks++;
     }
+    if (!p && (isLate(t) || asleep(t))) {
+      // Nothing is open this late: pause until 7 am, when places open again, if the day goes on that long.
+      const morning = t + ((7 * 60 - tod(t) + 1440) % 1440);
+      if (morning < end - 60) { wait += morning - t; t = morning; continue; }
+    }
     if (!p) break;
     used.add(p.c.id);
-    picks.push(p);
+    picks.push({ ...p, wait });
+    wait = 0;
     t += (p.leg?.minutes ?? 0) + p.minutes;
     here = p.c;
   }
@@ -226,6 +247,7 @@ function planOneDay(input: TripInput, ctx: PlanContext, used: Set<string>, dayIn
   // Build stops with timing, reasons and fallbacks.
   let clock = start;
   return picks.map((p, i) => {
+    clock += p.wait ?? 0;
     const rawLeg = i === 0 && !hotel ? undefined : p.leg;
     const leg = rawLeg ? { ...rawLeg, fromId: i === 0 ? "hotel" : picks[i - 1].c.id } : undefined;
     clock += leg?.minutes ?? 0;
