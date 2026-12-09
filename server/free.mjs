@@ -36,7 +36,8 @@ function queue(gapMs) {
   };
 }
 const nominatimQueue = queue(Number(process.env.NOMINATIM_GAP_MS ?? 1100));
-const wikiQueue = queue(Number(process.env.WIKI_GAP_MS ?? 300));
+// About 170 requests a minute at most: under Wikimedia's 200 a minute for identified apps.
+const wikiQueue = queue(Number(process.env.WIKI_GAP_MS ?? 350));
 
 /** Says in the terminal when a map service refuses, at most once a minute per service, so the cause is visible. */
 const lastLog = new Map();
@@ -60,7 +61,7 @@ async function getJson(url, service, q) {
       }
       if (r.status !== 429 && r.status !== 503) break;
       // Busy: wait once, as the service asks, then give up.
-      const after = Math.min(5, Number(r.headers.get("retry-after")) || 2);
+      const after = Math.min(10, Number(r.headers.get("retry-after")) || 2); // wait as asked, up to 10 s
       await new Promise((res) => setTimeout(res, after * 1000));
     }
     if (!r.ok) {
@@ -320,7 +321,7 @@ export async function fetchCommonsImage(url) {
     for (let attempt = 0; attempt < 3; attempt++) {
       r = await fetch(url, { headers: { "User-Agent": UA } });
       if (r.status !== 429 && r.status !== 503) break;
-      const after = Math.min(5, Number(r.headers.get("retry-after")) || 2);
+      const after = Math.min(10, Number(r.headers.get("retry-after")) || 2); // wait as asked, up to 10 s
       await new Promise((res) => setTimeout(res, after * 1000));
     }
     if (!r.ok) logRefusal("Wikimedia photos", r.status);

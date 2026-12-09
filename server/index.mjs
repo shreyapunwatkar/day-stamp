@@ -441,5 +441,9 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       : PROVIDER === "google" ? (KEY ? "on (Google Maps)" : "off (MAPS_PROVIDER=google but GOOGLE_MAPS_API_KEY is missing)")
       : "off (MAPS_PROVIDER=off)";
     console.log(`[api] http://localhost:${PORT}  live maps: ${how}`);
+    if (PROVIDER === "free" && !process.env.FREE_MAPS_CONTACT?.trim()) {
+      console.warn("[maps] No FREE_MAPS_CONTACT set. Wikipedia and Wikimedia limit apps that give no contact, so plans get fewer places and photos.");
+      console.warn("[maps] Fix: make a file called .env in this folder with one line, e.g.  FREE_MAPS_CONTACT=https://github.com/your-name/day-stamp");
+    }
   });
 }

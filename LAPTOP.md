@@ -14,6 +14,12 @@ Works on Windows, Mac and Linux. No keys needed.
    npm run build
    ```
 
+5. Give the app a contact, so Wikipedia and Wikimedia don't limit it. Type this, with **your** GitHub name:
+   ```
+   echo FREE_MAPS_CONTACT=https://github.com/YOUR-NAME/day-stamp> .env
+   ```
+   (No GitHub yet? Any web address of yours works.)
+
 ## Every time
 ```
 npm start
