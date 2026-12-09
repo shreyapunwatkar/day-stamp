@@ -35,6 +35,11 @@ export const SAMPLE_PHOTOS: Record<string, PlacePhotoRef> = {
   "jp-albert": ref("photos/sample/jp-albert.jpg", "Ajit Kumar Majhi", "CC BY-SA 4.0", "https://commons.wikimedia.org/wiki/File:Albert_Hall_(_Jaipur_).jpg"),
   "jp-nahargarh": ref("photos/sample/jp-nahargarh.jpg", "Sanyam Bahga", "CC BY-SA 3.0", "https://commons.wikimedia.org/wiki/File:Nahargarh_13.jpg"),
   "ga-baga": ref("photos/sample/ga-baga.jpg", "Gayatri Priyadarshini", "CC BY-SA 4.0", "https://commons.wikimedia.org/wiki/File:Foams_on_the_beach.jpg"),
+  "ga-titos": ref("photos/sample/ga-titos.jpg", "Slyronit", "CC BY-SA 4.0", "https://commons.wikimedia.org/wiki/File:Glow_sticks_on_Baga_beach_at_night.jpg"),
+  "ga-mapusa": ref("photos/sample/ga-mapusa.jpg", "Fredericknoronha", "CC BY-SA 4.0", "https://commons.wikimedia.org/wiki/File:Entrance_to_the_Mapusa_Market,_Goa,_India.JPG"),
+  "ga-fontainhas": ref("photos/sample/ga-fontainhas.jpg", "iMahesh", "CC BY-SA 4.0", "https://commons.wikimedia.org/wiki/File:Road_along_Vasco-da-gama_residence_in_Fontainhas,_Panaji.jpg"),
+  "ga-panjimmarket": ref("photos/sample/ga-panjimmarket.jpg", "Hardik Nag", "CC BY-SA 4.0", "https://commons.wikimedia.org/wiki/File:Panjim_Municipal_Market.jpg"),
+  "ga-viva": ref("photos/sample/ga-viva.jpg", "urbzoo", "CC BY 2.0", "https://commons.wikimedia.org/wiki/File:Hotel_Viva_Panjim,_178,_31st_January_Road_-_19th-20th_century_(4275518367).jpg"),
 };
 
 export const CITY_PHOTOS: Record<string, { file: string; credit: string; license: string; creditUri: string }> = {
