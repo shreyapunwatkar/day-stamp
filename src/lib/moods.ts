@@ -70,3 +70,13 @@ export function moodsForPlan(plan: Pick<Plan, "origin" | "placeLabel" | "input" 
 /** Keep only the moods this place offers (and map old "culture" to "heritage"). */
 export const keepAvailable = (moods: readonly string[], available: readonly Mood[]): Mood[] =>
   normalizeMoods(moods).filter((m) => available.includes(m));
+
+/**
+ * What the map check found, plus what is known about the place's type (coast, hills, heritage, nightlife).
+ * So a busy map service never hides Beach from a coastal town. Order follows BASIC_MOODS, then the rest.
+ */
+export function withPlaceHints(place: string, found: readonly Mood[] | null | undefined): Mood[] {
+  const out: Mood[] = [...moodsFor(place, { live: true })];
+  for (const m of found ?? []) if (!out.includes(m)) out.push(m);
+  return out;
+}

@@ -38,6 +38,17 @@ function queue(gapMs) {
 const nominatimQueue = queue(Number(process.env.NOMINATIM_GAP_MS ?? 1100));
 const wikiQueue = queue(Number(process.env.WIKI_GAP_MS ?? 300));
 
+/** Says in the terminal when a map service refuses, at most once a minute per service, so the cause is visible. */
+const lastLog = new Map();
+function logRefusal(service, status) {
+  if (process.env.VITEST) return;
+  const now = Date.now();
+  if (now - (lastLog.get(service) ?? 0) < 60_000) return;
+  lastLog.set(service, now);
+  const why = status === 429 ? "too many requests" : status === 403 ? "refused" : "error";
+  console.warn(`[maps] ${service} answered ${status} (${why}).${CONTACT ? "" : " Tip: set FREE_MAPS_CONTACT in .env (see .env.example)."}`);
+}
+
 async function getJson(url, service, q) {
   return q(async () => {
     let r;
@@ -52,7 +63,10 @@ async function getJson(url, service, q) {
       const after = Math.min(5, Number(r.headers.get("retry-after")) || 2);
       await new Promise((res) => setTimeout(res, after * 1000));
     }
-    if (!r.ok) throw new FreeMapError(`${service} returned an error (${r.status}${r.status === 429 ? ": too many requests, try again in a minute" : ""}).`);
+    if (!r.ok) {
+      logRefusal(service, r.status);
+      throw new FreeMapError(`${service} returned an error (${r.status}${r.status === 429 ? ": too many requests, try again in a minute" : ""}).`);
+    }
     try {
       return await r.json();
     } catch {
@@ -160,7 +174,7 @@ export async function overpass(query) {
           body: new URLSearchParams({ data: query }),
           signal: AbortSignal.timeout(45000),
         });
-        if (!r.ok) { last = `returned an error (${r.status})`; continue; }
+        if (!r.ok) { last = `returned an error (${r.status})`; logRefusal("OpenStreetMap place search", r.status); continue; }
         return await r.json();
       } catch {
         last = "didn't answer";
@@ -309,6 +323,7 @@ export async function fetchCommonsImage(url) {
       const after = Math.min(5, Number(r.headers.get("retry-after")) || 2);
       await new Promise((res) => setTimeout(res, after * 1000));
     }
+    if (!r.ok) logRefusal("Wikimedia photos", r.status);
     return r;
   });
 }

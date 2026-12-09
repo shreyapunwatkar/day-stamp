@@ -3,7 +3,7 @@ import { DataUnavailable, cityPhoto, geocode, getCandidates, getLegs, mapsSource
 import { buildPlan, dayStartMinutes, retime } from "./planner";
 import { findSampleCity } from "../data/sample";
 import { generalDayOf, generalPool, guessKind, type PlaceKind } from "./general";
-import { BASIC_MOODS, keepAvailable, moodsFor } from "./moods";
+import { BASIC_MOODS, keepAvailable, moodsFor, withPlaceHints } from "./moods";
 import { normalizeMoods } from "./types";
 import type { LatLng, Plan, TripInput } from "./types";
 
@@ -35,14 +35,15 @@ export async function generatePlan(raw: TripInput, onStep: (i: number) => void =
   if (source === "free" && !sample) {
     try {
       const f = await placeFeatures(place);
-      if (f.moods?.length) offers = f.moods;
+      offers = withPlaceHints(place, f.moods);
     } catch {}
   }
   input.moods = keepAvailable(input.moods, offers);
   const notices: string[] = [];
   let plan: Plan | undefined;
 
-  if (live) {
+  // Goa and Jaipur keep their hand-picked stops (with photos) even online; live data is for everywhere else.
+  if (live && !sample) {
     try {
       const r = await getCandidates(place, input.moods, input.hotel);
       if (!r.candidates.length) throw new DataUnavailable(`No places found for ${place}.`, "no_places");
@@ -56,11 +57,9 @@ export async function generatePlan(raw: TripInput, onStep: (i: number) => void =
         origin: open ? "open" : "google", notices, photo: r.photo,
       });
       if (open) plan = { ...plan, offers };
-    } catch (e) {
-      plan = undefined;
+    } catch {
       // Too few mapped places (or the map service is down): a general plan, whose one banner says so.
-      if (!sample) return withCover(buildGeneralPlan(input, notices), place);
-      notices.push(`Live map data is unavailable (${(e as Error).message}), so this plan uses the stored sample for ${sample.label}.`);
+      return withCover(buildGeneralPlan(input, notices), place);
     }
   } else if (!sample) {
     onStep(1);

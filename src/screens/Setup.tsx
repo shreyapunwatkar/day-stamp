@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useApp } from "../store";
 import { mapsSource, placeFeatures, type MapsSource } from "../lib/api";
 import { findSampleCity } from "../data/sample";
-import { BASIC_MOODS, moodsFor } from "../lib/moods";
+import { moodsFor, withPlaceHints } from "../lib/moods";
 import { MOODS, type Mood } from "../lib/types";
 import { StampSet } from "../components/Photo";
 import { NavBar } from "../components/NavBar";
@@ -39,7 +39,7 @@ export function Setup() {
   const checking = lookUp && !known;
   // Each mood shows only where the place has that feature (see lib/moods.ts).
   const available: Mood[] = lookUp
-    ? known?.moods ?? (known ? moodsFor(place, { live: true }) : BASIC_MOODS)
+    ? withPlaceHints(place, known?.moods)
     : moodsFor(place, { live: live ?? false });
   const shown = MOODS.filter((m) => available.includes(m.id));
 
