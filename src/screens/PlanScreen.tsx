@@ -1,4 +1,6 @@
 import { useEffect, useRef } from "react";
+import { sharePlan } from "../lib/share";
+import { isLiveSite } from "../lib/install";
 import { useApp } from "../store";
 import { moodLabel, type Stop } from "../lib/types";
 import { dayTotals, fmtDuration, fmtTime } from "../lib/planner";
@@ -72,7 +74,15 @@ function Ticket({ stop, n, sample, onStamp, findPhoto, here }: { stop: Stop; n: 
 }
 
 export function PlanScreen() {
-  const { plan, day, setDay, stopIdx, setStopIdx, toggleStamp, toggleNearby, go, setSheet, newTrip } = useApp();
+  const { plan, day, setDay, stopIdx, setStopIdx, toggleStamp, toggleNearby, go, setSheet, newTrip, setToast } = useApp();
+  const share = async () => {
+    if (!plan) return;
+    // The one-file preview isn't a public site, so a link from it would open nothing for a friend.
+    if (!isLiveSite()) return setToast("Sharing works on the live site, once day.stamp has its own link.");
+    const r = await sharePlan(plan.input);
+    if (r === "copied") setToast("Link copied. Send it to anyone: they get this plan on their own phone.");
+    else if (r === "failed") setToast("Couldn't share from here. Try again from the live site.");
+  };
   const scroller = useRef<HTMLDivElement>(null);
 
   // Keep the visible card in sync with the stop the sheet edits.
@@ -114,6 +124,7 @@ export function PlanScreen() {
           <PostcardImage photo={plan.photo} scene={sceneFor(plan)} place={plan.placeLabel} />
           <div className="photo-top">
             <button className="pill small" onClick={newTrip}>← New trip</button>
+            <button className="pill small share-btn" onClick={() => void share()} aria-label={`Share this plan for ${plan.placeLabel}`}>Share</button>
             <PostcardStamp place={plan.placeLabel} />
           </div>
         </div>

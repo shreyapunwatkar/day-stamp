@@ -3,7 +3,7 @@ import { DataUnavailable, cityPhoto, geocode, getCandidates, getLegs, mapsSource
 import { buildPlan, dayStartMinutes, retime } from "./planner";
 import { findSampleCity } from "../data/sample";
 import { generalDayOf, generalPool, guessKind, type PlaceKind } from "./general";
-import { BASIC_MOODS, keepAvailable, moodsFor, withPlaceHints } from "./moods";
+import { keepAvailable, moodsFor, withPlaceHints } from "./moods";
 import { normalizeMoods } from "./types";
 import type { LatLng, Plan, TripInput } from "./types";
 
@@ -121,8 +121,8 @@ export function buildGeneralPlan(input: TripInput, notices: string[] = [], kindO
   // The type is guessed from the name (City when there is no hint); it shapes the stops, not the moods.
   const kind = kindOverride ?? guessKind(input.place).kind;
   const guessed = !kindOverride;
-  // Nothing is known about the place's features, so only the basic moods apply.
-  input = { ...input, moods: keepAvailable(input.moods, BASIC_MOODS) };
+  // The moods its type offers (Udaipur: forts and heritage; Gokarna: beach; Manali: hills).
+  input = { ...input, moods: keepAvailable(input.moods, moodsFor(input.place, { live: false })) };
   // Only the banner: a general plan has no map, so the hotel simply isn't used, without a separate note.
   const n = [...notices];
   return buildPlan(input, {

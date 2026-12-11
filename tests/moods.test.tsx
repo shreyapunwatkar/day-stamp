@@ -62,10 +62,12 @@ describe("Goa", () => {
 });
 
 describe("no-data rule", () => {
-  it("a place with no data offers only Slow and food, Sights and Shopping", () => {
-    for (const place of ["Xyzville", "Bengaluru", "Gokarna", "Munnar", "Udaipur"]) {
-      expect(label(moodsFor(place, { live: false }))).toEqual(["Slow and food", "Sights", "Shopping"]);
-    }
+  it("without live data, a known place still offers its type's moods; an unknown one only the basics", () => {
+    expect(label(moodsFor("Xyzville", { live: false }))).toEqual(["Slow and food", "Sights", "Shopping"]);
+    expect(moodsFor("Udaipur", { live: false })).toContain("heritage");
+    expect(moodsFor("Gokarna", { live: false })).toContain("beach");
+    expect(moodsFor("Munnar", { live: false })).toContain("hills");
+    expect(moodsFor("Udaipur", { live: false })).not.toContain("beach");
     expect(BASIC_MOODS).toEqual(["slow-food", "sights", "shopping"]);
   });
 
@@ -77,10 +79,10 @@ describe("no-data rule", () => {
     expect(screen.queryByText(/closest place type/i)).toBeNull();
   });
 
-  it("a no-data plan keeps only the basic moods", async () => {
-    const p = await generatePlan({ place: "Gokarna", days: 1, hours: 8, moods: ["beach", "nightlife", "sights"] });
+  it("a no-data plan keeps the moods the place's type offers", async () => {
+    const p = await generatePlan({ place: "Gokarna", days: 1, hours: 8, moods: ["beach", "hills", "sights"] });
     expect(p.origin).toBe("general");
-    expect(p.input.moods).toEqual(["sights"]);
+    expect(p.input.moods).toEqual(["beach", "sights"]);
   });
 });
 

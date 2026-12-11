@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { PLAN_VERSION, normalizeMoods, type Mood, type Plan, type PlacePhotoRef, type SavedNearby, type TripInput } from "./lib/types";
 import { applyTheme, loadTheme, nextTheme, type Theme } from "./lib/themes";
 import { generatePlan } from "./lib/generate";
+import { clearShareParam, decodeTrip } from "./lib/share";
 import { applyIntent, type Intent } from "./lib/edits";
 import { authConfigured, deletePlan as fbDelete, listPlans, savePlan as fbSave, signOut as fbSignOut, watchUser, type AppUser } from "./lib/firebase";
 import {
@@ -103,6 +104,8 @@ function useAppState() {
     });
   }, []);
   const [toast, setToast] = useState<string>();
+  // A trip someone shared (?trip=… in the link): opened once the person is in (after Welcome on a first visit).
+  const [shared, setShared] = useState<TripInput | undefined>(() => (typeof location === "undefined" ? undefined : decodeTrip(location.search)));
 
   useEffect(() => { applyTheme(theme); }, [theme]);
   useEffect(() => { persist("dp.input", input); }, [input]);
@@ -197,6 +200,16 @@ function useAppState() {
   }, [go]);
 
   const startPlan = useCallback(() => run(input), [run, input]);
+
+  // Open a shared trip as soon as the person is in: their own copy, made on their phone.
+  useEffect(() => {
+    if (!authReady || !hasAccount || !shared) return;
+    const trip = shared;
+    setShared(undefined);
+    clearShareParam();
+    setInputState(trip);
+    void run(trip);
+  }, [authReady, hasAccount, shared, run]);
 
   /** Change moods from the plan screen: the plan is rebuilt in place. */
   const changeMoods = useCallback(async (moods: Mood[]) => {
@@ -389,7 +402,7 @@ function useAppState() {
   return {
     theme, setTheme, input, setInput, plan, updatePlan, attachPhoto, screen, go, day, setDay, stopIdx, setStopIdx,
     sheet, setSheet, gen, startPlan, changeMoods, edit, toggleStamp, checkIn, toggleNearby,
-    user, account, savedPlans, continueLastTrip, newTrip, deleteTrip, deviceTrips, onSignedIn, continueAsGuest, openSaved, signOut, toast, setToast,
+    user, account, savedPlans, continueLastTrip, newTrip, deleteTrip, deviceTrips, onSignedIn, continueAsGuest, openSaved, signOut, toast, setToast, shared,
     authReady, retry: () => run(input), online, needConnection, retryConnection, leaveOffline,
   };
 }

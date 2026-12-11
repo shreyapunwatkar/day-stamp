@@ -14,6 +14,9 @@ export const isInstalled = () =>
 
 export const isIOS = () => typeof navigator !== "undefined" && /iphone|ipad|ipod/i.test(navigator.userAgent);
 
+/** True on the real site (it has a manifest); false in the one-file preview. */
+export const isLiveSite = () => typeof document !== "undefined" && !!document.querySelector('link[rel="manifest"]');
+
 /** Only the hosted site can install: the one-file preview has no manifest and no offline helper. */
 export const canHost = () =>
   typeof document !== "undefined" && !!document.querySelector('link[rel="manifest"]') && "serviceWorker" in navigator && window.isSecureContext;

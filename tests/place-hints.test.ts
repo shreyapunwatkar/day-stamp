@@ -16,4 +16,17 @@ describe("withPlaceHints", () => {
     expect(withPlaceHints("Somewhere", ["slow-food", "sights", "shopping", "beach"])).toContain("beach");
     expect(withPlaceHints("Somewhere", null)).toEqual(["slow-food", "sights", "shopping"]);
   });
+  it("ignores a misleading map count for places whose type is known", () => {
+    const all = ["slow-food", "sights", "shopping", "beach", "hills", "heritage", "nightlife"] as const;
+    expect(withPlaceHints("London", [...all])).not.toContain("beach");
+    expect(withPlaceHints("Kyoto", [...all])).not.toContain("beach");
+    expect(withPlaceHints("Rishikesh", [...all])).not.toContain("beach");
+    expect(withPlaceHints("Bangkok", [...all])).not.toContain("hills");
+    expect(withPlaceHints("Udaipur", null)).toContain("heritage");
+    expect(withPlaceHints("Udaipur", null)).not.toContain("beach");
+  });
+  it("a plain city still gets forts and hills the map check finds", () => {
+    expect(withPlaceHints("Pune", ["slow-food", "sights", "shopping", "heritage", "hills"])).toEqual(expect.arrayContaining(["heritage", "hills", "nightlife"]));
+  });
 });
+

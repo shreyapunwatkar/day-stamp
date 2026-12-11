@@ -82,7 +82,7 @@ async function getJson(url, service, q) {
         logRefusal(service, "no answer");
         throw new FreeMapError(`${service} didn't answer. Check your internet connection.`);
       }
-      if (r.status !== 429 && r.status !== 503) break;
+      if (![429, 503, 629].includes(r.status)) break; // 629: OpenStreetMap's own "too many requests"
       // Busy: try once more only after a short wait it asked for; otherwise give up now.
       const secs = pause(service, r);
       if (secs > 2) break;
@@ -90,7 +90,7 @@ async function getJson(url, service, q) {
     }
     if (!r.ok) {
       logRefusal(service, r.status);
-      throw new FreeMapError(`${service} returned an error (${r.status}${r.status === 429 ? ": too many requests, try again in a minute" : ""}).`);
+      throw new FreeMapError(`${service} returned an error (${r.status}${r.status === 429 || r.status === 629 ? ": too many requests, try again in a minute" : ""}).`);
     }
     try {
       return await r.json();
@@ -354,7 +354,7 @@ export async function fetchCommonsImage(url) {
         pausedUntil.set(groupOf("Wikimedia photos"), Date.now() + 30_000);
         return new Response(null, { status: 504 });
       }
-      if (r.status !== 429 && r.status !== 503) break;
+      if (![429, 503, 629].includes(r.status)) break; // 629: OpenStreetMap's own "too many requests"
       const secs = pause("Wikimedia photos", r);
       if (secs > 2) break;
       await new Promise((res) => setTimeout(res, secs * 1000));
@@ -703,21 +703,21 @@ export async function overpassFood(where, radiusKm) {
 }
 
 /** The same named places from OpenStreetMap's search, by type, for when Overpass is unavailable. */
-const SEARCH_TYPES = ["waterfall", "peak", "viewpoint", "lake", "fort", "temple", "museum", "park", "beach", "monastery", "dam", "cave"];
+const SEARCH_TYPES = ["waterfall", "peak", "viewpoint", "lake", "fort", "palace", "temple", "museum", "park", "beach", "monastery", "dam", "cave"];
 // The kinds worth searching for each mood, most useful first (OpenStreetMap allows one search a second).
 const TYPES_FOR = {
   hills: ["viewpoint", "waterfall", "peak", "lake"],
   beach: ["beach"],
-  heritage: ["fort", "temple", "monastery", "museum"],
+  heritage: ["museum", "palace", "fort", "temple"],
   sights: ["museum", "temple", "lake", "park", "waterfall"],
 };
-const BASE_TYPES = ["temple", "lake", "waterfall", "museum", "peak", "park", "fort"];
+const BASE_TYPES = ["temple", "palace", "lake", "waterfall", "peak", "park", "fort"];
 const typesFor = (moods) => {
-  const out = [];
+  const out = ["museum"]; // nearly every town has one, and its name is usually in English
   for (const m of ["hills", "beach", "heritage", "sights"]) if (moods.includes(m)) out.push(...TYPES_FOR[m]);
   // Then the sights every place has, so a small village still gets enough; at most 9 searches.
   out.push(...BASE_TYPES);
-  return [...new Set(out)].filter((t) => SEARCH_TYPES.includes(t)).slice(0, 9);
+  return [...new Set(out)].filter((t) => SEARCH_TYPES.includes(t)).slice(0, 10);
 };
 export async function nominatimSights(where, radiusKm, until = Infinity, moods) {
   const rows = [];
@@ -814,6 +814,12 @@ export async function freeCandidates({ where, moods }) {
     ...kinds.map((k) => osmByKind(where, k, k === "viewpoint" ? 12 : 8, k === "restaurant" || k === "cafe" ? 30 : 15).catch(() => { partial = true; return []; })),
   ]);
 
+  // When Wikipedia gave few sights, OpenStreetMap's search by type starts now, alongside the full-data search
+  // below (they use different servers), so a slow answer from one doesn't use up the other's time.
+  const byType = sights.length < 4
+    ? nominatimSights(where, 25, t0 + budget - 4000, moods).catch(() => [])
+    : undefined;
+
   // Every named place to visit on OpenStreetMap. Small places get a wider search, so a hill village still gets
   // its peaks, waterfalls, lakes and temples a short drive away.
   let extra = [];
@@ -827,17 +833,20 @@ export async function freeCandidates({ where, moods }) {
     if (extra.length + sights.length >= 12) break;
   }
   // A small place, or Overpass unavailable: Wikipedia in a wider ring, and OpenStreetMap's search by type.
-  if (extra.length + sights.length < 12 && timeLeft() > 10000) {
+  if (!byType && extra.length + sights.length < 12 && timeLeft() > 10000) {
     const ring = await sightsNear(where, true).catch(() => []);
     const have = new Set(sights.map((x) => x.p.pageid));
     sights.push(...ring.filter((x) => !have.has(x.p.pageid)));
   }
-  if (extra.length + sights.length < 12) {
-    // Almost no sights yet (Wikipedia busy, a big city's full data too slow): always allow a few searches.
-    const until = extra.length + sights.length < 6 ? Math.max(t0 + budget - 8000, Date.now() + 8000) : t0 + budget - 8000;
-    const found = await nominatimSights(where, sights.length < 4 ? 35 : 20, until, moods).catch(() => []);
+  const addFound = (found) => {
     const have = new Set(extra.map((x) => `${x.e.type}/${x.e.id}`));
     extra.push(...found.filter((x) => !have.has(`${x.e.type}/${x.e.id}`)));
+  };
+  if (byType) addFound(await byType);
+  else if (extra.length + sights.length < 12) {
+    // Almost no sights yet: always allow a few searches.
+    const until = extra.length + sights.length < 6 ? Math.max(t0 + budget - 8000, Date.now() + 10000) : t0 + budget - 8000;
+    addFound(await nominatimSights(where, 20, until, moods).catch(() => []));
   }
   // Food: OpenStreetMap's own data when the search found little (villages, treks, small islands).
   const foodCount = osm.filter((l) => ["restaurant", "cafe"].includes(l[0]?.kind)).reduce((n, l) => n + l.length, 0);
@@ -908,9 +917,11 @@ export async function freeFeatures(where) {
   const more = await overpassSights(where, 20).catch(() => []);
   const count = (m) => sights.filter((x) => x.rule.moods.includes(m)).length + more.filter((x) => x.kind.moods.includes(m)).length;
   const moods = ["slow-food", "sights", "shopping"];
-  if (beaches.length || count("beach")) moods.push("beach");
+  // Real features only: two beaches within about 12 km (not one river bank), several hills or viewpoints.
+  const nearBeaches = beaches.filter((b) => km(where, { lat: Number(b.row.lat), lng: Number(b.row.lon) }) <= 12);
+  if (nearBeaches.length >= 2 || count("beach") >= 2) moods.push("beach");
   if (count("heritage") >= 2) moods.push("heritage");
-  if (count("hills") + views.length >= 3) moods.push("hills");
+  if (count("hills") + views.length >= 5) moods.push("hills");
   if (bars.length >= 5) moods.push("nightlife");
   return { moods, partial };
 }

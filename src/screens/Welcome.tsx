@@ -17,7 +17,7 @@ const GoogleLogo = () => (
  * Until Firebase is configured there is nothing to sign in to, so only the name box shows.
  */
 export function Welcome() {
-  const { onSignedIn, continueAsGuest, user, account, go, needConnection } = useApp();
+  const { onSignedIn, continueAsGuest, user, account, go, needConnection, shared } = useApp();
   // A returning guest finds their name already filled in.
   const [guestName, setGuestName] = useState(account?.kind === "guest" ? account.name : "");
   const [guestError, setGuestError] = useState<string>();
@@ -55,9 +55,15 @@ export function Welcome() {
       <h1 className="display" style={{ margin: "26px 0 10px" }}>
         Plan a day <em>that fits</em>
       </h1>
-      <p className="small muted" style={{ margin: "0 0 22px" }}>
-        Stops with times, rain options and a short-on-time version. Anything not yet checked carries a Verify tag.
-      </p>
+      {shared ? (
+        <p className="notice shared-note" role="status" style={{ margin: "0 0 22px" }}>
+          Someone shared a day plan for <b>{shared.place.split(",")[0]}</b> with you. Add your name below to open it.
+        </p>
+      ) : (
+        <p className="small muted" style={{ margin: "0 0 22px" }}>
+          Stops with times, rain options and a short-on-time version. Anything not yet checked carries a Verify tag.
+        </p>
+      )}
 
 
       {(authConfigured || user) && (
