@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useApp } from "../store";
 import { StampSet } from "../components/Photo";
+import { GetApp } from "../components/GetApp";
 import { authConfigured, redirectError, signInGoogle } from "../lib/firebase";
 
 const GoogleLogo = () => (
@@ -108,6 +109,8 @@ export function Welcome() {
         </p>
       </form>
       {authConfigured && <p className="small muted" style={{ marginTop: 6 }}>With Google, your trips are private to you and open on any device.</p>}
+      {/* Installing should not wait until after sign-in: offer it on the very first screen too. */}
+      <div className="welcome-getapp"><GetApp /></div>
       <nav className="legal-links" aria-label="Legal">
         <button type="button" className="linkish" onClick={() => go("privacy")}>Privacy policy</button>
         <button type="button" className="linkish" onClick={() => go("terms")}>Terms of use</button>

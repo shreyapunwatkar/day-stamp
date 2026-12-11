@@ -47,8 +47,22 @@ function persist(k: string, v: unknown) {
 const screenFromHash = (): Screen => {
   const h = location.hash.replace(/^#\/?/, "");
   if (h === "signin") return "welcome"; // older links
+  // The plain site address is the front door: Home, or Welcome for someone new (see below).
+  if (!h) return "home";
   return SCREENS.includes(h as Screen) ? (h as Screen) : "setup";
 };
+
+/** Welcome and Home live at the plain address (no #welcome), so the link people see and share stays clean. */
+const hashFor = (s: Screen) => (s === "welcome" || s === "home" ? "" : `#${s}`);
+function setUrl(s: Screen, replace = false) {
+  const h = hashFor(s);
+  if (!replace && location.hash === h) return;
+  const url = h || location.pathname + location.search;
+  try {
+    if (replace) history.replaceState(null, "", url);
+    else history.pushState(null, "", url);
+  } catch { if (h) try { location.hash = s; } catch {} }
+}
 
 interface GenState { step: number; error?: string; target: string }
 
@@ -116,9 +130,7 @@ function useAppState() {
   const go = useCallback((s: Screen) => {
     setScreenState(s);
     // Plain #name routes work on static hosts and inside sandboxed viewers.
-    if (location.hash !== `#${s}`) {
-      try { history.pushState(null, "", `#${s}`); } catch { try { location.hash = s; } catch {} }
-    }
+    setUrl(s);
     window.scrollTo({ top: 0 });
   }, []);
   useEffect(() => {
@@ -127,7 +139,11 @@ function useAppState() {
     window.scrollTo({ top: 0 });
   }, []);
   useEffect(() => {
-    const onPop = () => setScreenState(screenFromHash());
+    // The plain address means Home, or Welcome for someone new: staying on Welcome keeps what they typed.
+    const onPop = () => setScreenState((cur) => {
+      const next = screenFromHash();
+      return next === "home" && !location.hash && cur === "welcome" ? cur : next;
+    });
     window.addEventListener("popstate", onPop);
     window.addEventListener("hashchange", onPop);
     return () => {
@@ -147,14 +163,14 @@ function useAppState() {
       const asked = screenFromHash();
       const first: Screen = asked === "privacy" || asked === "terms" ? asked : hasAccount ? "home" : "welcome";
       setScreenState(first);
-      try { history.replaceState(null, "", `#${first}`); } catch {}
+      setUrl(first, true);
       return;
     }
     // Welcome is only for a first visit or after sign-out: anyone already in goes Home.
     const want: Screen | undefined = !hasAccount && !OPEN_SCREENS.includes(screen) ? "welcome" : hasAccount && screen === "welcome" ? "home" : undefined;
     if (want) {
       setScreenState(want);
-      try { history.replaceState(null, "", `#${want}`); } catch {}
+      setUrl(want, true);
     }
   }, [authReady, hasAccount, screen]);
   useEffect(() => {

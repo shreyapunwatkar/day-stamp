@@ -36,3 +36,18 @@ describe("Get the app", () => {
     expect(screen.queryByRole("button", { name: /get the app/i })).toBeNull();
   });
 });
+
+describe("Get the app on the first screen", () => {
+  it("shows on Welcome, before anyone signs in, and the address has no #welcome", async () => {
+    const { default: App } = await import("../src/App");
+    localStorage.clear();
+    location.hash = "";
+    window.scrollTo = () => {};
+    window.matchMedia ??= ((q: string) => ({ matches: false, media: q, addEventListener() {}, removeEventListener() {} })) as never;
+    render(<App />);
+    expect(screen.getByRole("heading", { name: /plan a day/i })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /get the app/i })).toBeTruthy();
+    expect(location.hash).toBe("");
+    cleanup();
+  });
+});

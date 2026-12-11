@@ -87,7 +87,7 @@ describe("returning user: home", () => {
     expect(screen.getByRole("heading", { name: /welcome back, shreya/i })).toBeTruthy();
     expect(screen.queryByRole("button", { name: /start planning/i })).toBeNull();
     expect(document.querySelector(".ticket")).toBeNull();
-    expect(location.hash).toBe("#home");
+    expect(location.hash).toBe(""); // Home lives at the plain address
   });
 
   it("Home shows only Plan a new trip; the last trip and past trips are in Profile", async () => {
