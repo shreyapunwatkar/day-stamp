@@ -32,7 +32,8 @@ const LIVE = FREE || (PROVIDER === "google" && !!KEY);
 const PORT = Number(process.env.API_PORT || process.env.PORT || 8787);
 const TTL_MS = Number(process.env.CACHE_TTL_HOURS || 24) * 3600 * 1000;
 const root = path.dirname(fileURLToPath(import.meta.url));
-const CACHE_DIR = process.env.CACHE_DIR || path.join(root, "..", ".cache");
+// On Vercel only /tmp can be written (and it is emptied now and then: the cache simply starts again).
+const CACHE_DIR = process.env.CACHE_DIR || (process.env.VERCEL ? "/tmp/day-stamp-cache" : path.join(root, "..", ".cache"));
 
 export const app = express();
 app.disable("x-powered-by");

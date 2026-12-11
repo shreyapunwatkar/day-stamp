@@ -12,3 +12,4 @@ release/
 .firebase/
 service-account*.json
 *-credentials.json
+.vercel
