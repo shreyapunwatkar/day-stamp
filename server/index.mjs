@@ -117,7 +117,7 @@ const route = (fn) => async (req, res) => {
 // ---------- Google helpers ----------
 async function google(url, init = {}) {
   requireKey();
-  const r = await fetch(url, init);
+  const r = await fetch(url, { signal: AbortSignal.timeout(15000), ...init });
   const body = await r.json().catch(() => ({}));
   if (!r.ok) {
     const msg = body?.error?.message || r.statusText;
@@ -417,7 +417,7 @@ app.get("/api/staticmap", async (req, res) => {
     const url = `https://maps.googleapis.com/maps/api/staticmap?size=640x320&scale=2&${markers}&${pathParam}&${style}&key=${KEY}`;
     const k = `static:${createHash("sha1").update(url).digest("hex")}`;
     const b64 = await cached(k, async () => {
-      const r = await fetch(url);
+      const r = await fetch(url, { signal: AbortSignal.timeout(15000) });
       if (!r.ok) throw new Unavailable("Map image unavailable.", 502, "upstream_error");
       return Buffer.from(await r.arrayBuffer()).toString("base64");
     });

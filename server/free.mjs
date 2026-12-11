@@ -47,7 +47,7 @@ function logRefusal(service, status) {
   if (now - (lastLog.get(service) ?? 0) < 60_000) return;
   lastLog.set(service, now);
   const why = status === 429 ? "too many requests" : status === 403 ? "refused" : "error";
-  console.warn(`[maps] ${service} answered ${status} (${why}).${CONTACT ? "" : " Tip: set FREE_MAPS_CONTACT in .env (see .env.example)."}`);
+  console.warn(status === "no answer" ? `[maps] ${service} didn't answer in time${groupOf(service) === "wikimedia" ? "; skipping it for half a minute" : ""}.` : `[maps] ${service} answered ${status} (${why}).${CONTACT ? "" : " Tip: set FREE_MAPS_CONTACT in .env (see .env.example)."}`);
 }
 
 // When a service says it is busy, it is left alone for as long as it asks (30 s when it doesn't say, at most
@@ -69,8 +69,17 @@ async function getJson(url, service, q) {
     for (let attempt = 0; attempt < 2; attempt++) {
       if (isPaused(service)) throw busyError(service);
       try {
-        r = await fetch(url, { headers: { "User-Agent": UA, Accept: "application/json", "Accept-Language": "en" } });
+        // Never wait long on one answer: a service that hangs would hold up every request behind it.
+        r = await fetch(url, {
+          headers: { "User-Agent": UA, Accept: "application/json", "Accept-Language": "en" },
+          signal: AbortSignal.timeout(Number(process.env.FREE_TIMEOUT_MS ?? 10000)),
+        });
       } catch {
+        // No answer in time. Wikimedia (photos, extra sights) is optional, so it is left alone for half a minute;
+        // OpenStreetMap finds the place itself, so it is always asked again.
+        if (groupOf(service) === "wikimedia") pausedUntil.set("wikimedia", Date.now() + 30_000);
+        else if (attempt === 0) continue; // one more try: without OpenStreetMap there is no plan
+        logRefusal(service, "no answer");
         throw new FreeMapError(`${service} didn't answer. Check your internet connection.`);
       }
       if (r.status !== 429 && r.status !== 503) break;
@@ -185,7 +194,7 @@ export async function overpass(query) {
   return overpassQueue(async () => {
     let last;
     for (const url of OVERPASS) {
-      if (Date.now() - (overpassDown.get(url) ?? 0) < 10 * 60_000) { last ??= "is busy"; continue; }
+      if (Date.now() - (overpassDown.get(url) ?? 0) < Number(process.env.OVERPASS_COOLDOWN_MS ?? 600_000)) { last ??= "is busy"; continue; }
       try {
         const r = await fetch(url, {
           method: "POST",
@@ -339,7 +348,12 @@ export async function fetchCommonsImage(url) {
     if (isPaused("Wikimedia photos")) return new Response(null, { status: 429 });
     let r;
     for (let attempt = 0; attempt < 2; attempt++) {
-      r = await fetch(url, { headers: { "User-Agent": UA } });
+      try {
+        r = await fetch(url, { headers: { "User-Agent": UA }, signal: AbortSignal.timeout(Number(process.env.FREE_TIMEOUT_MS ?? 10000) + 5000) });
+      } catch {
+        pausedUntil.set(groupOf("Wikimedia photos"), Date.now() + 30_000);
+        return new Response(null, { status: 504 });
+      }
       if (r.status !== 429 && r.status !== 503) break;
       const secs = pause("Wikimedia photos", r);
       if (secs > 2) break;
@@ -819,7 +833,9 @@ export async function freeCandidates({ where, moods }) {
     sights.push(...ring.filter((x) => !have.has(x.p.pageid)));
   }
   if (extra.length + sights.length < 12) {
-    const found = await nominatimSights(where, sights.length < 4 ? 35 : 20, t0 + budget - 8000, moods).catch(() => []);
+    // Almost no sights yet (Wikipedia busy, a big city's full data too slow): always allow a few searches.
+    const until = extra.length + sights.length < 6 ? Math.max(t0 + budget - 8000, Date.now() + 8000) : t0 + budget - 8000;
+    const found = await nominatimSights(where, sights.length < 4 ? 35 : 20, until, moods).catch(() => []);
     const have = new Set(extra.map((x) => `${x.e.type}/${x.e.id}`));
     extra.push(...found.filter((x) => !have.has(`${x.e.type}/${x.e.id}`)));
   }

@@ -11,6 +11,8 @@ import type { Server } from "node:http";
 process.env.NOMINATIM_GAP_MS = "1";
 process.env.WIKI_GAP_MS = "1";
 process.env.OVERPASS_GAP_MS = "1";
+process.env.FREE_TIMEOUT_MS = "300";
+process.env.OVERPASS_COOLDOWN_MS = "0";
 const { inOtherCountry, kindFromTags, tidyName } = await import("../../server/free.mjs");
 
 const cacheDir = mkdtempSync(path.join(tmpdir(), "dp-small-"));
@@ -18,6 +20,7 @@ const realFetch = globalThis.fetch;
 let server: Server;
 let base = "";
 let overpassDown = false;
+let wikiHangs = false;
 
 const info = (who: string) => [{ mime: "image/jpeg", extmetadata: { Artist: { value: who }, LicenseShortName: { value: "CC BY-SA 4.0" } } }];
 // A hill village 30 km of whose sights are only on OpenStreetMap.
@@ -59,6 +62,7 @@ function answer(url: URL, init?: RequestInit): Response {
     return Response.json({ entities: { Q100: { claims: { P18: [{ mainsnak: { datavalue: { value: "Deoria Tal lake.jpg" } } }] } }, Q200: { claims: {} } } });
   }
   if (url.hostname === "en.wikipedia.org") {
+    if (wikiHangs) throw new Error("hang"); // answered by the caller below, which waits until the request gives up
     if (p.get("generator") === "geosearch") {
       return Response.json({ query: { pages: [
         { pageid: 1, title: "Kedarnath Wildlife Sanctuary", description: "Wildlife sanctuary in Uttarakhand, India", coordinates: [{ lat: 30.5, lon: 79.25, country: "IN" }], pageimage: "Kedarnath_WLS.jpg" },
@@ -92,7 +96,12 @@ beforeAll(async () => {
   globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
     if (url.startsWith(base) && base) return realFetch(input, init);
-    return answer(new URL(url), init);
+    try {
+      return answer(new URL(url), init);
+    } catch {
+      // A service that never answers: only the request's own time limit ends the wait.
+      return new Promise<Response>((_, no) => init?.signal?.addEventListener("abort", () => no(init.signal!.reason)));
+    }
   }) as typeof fetch;
   const { app } = await import("../../server/index.mjs");
   await new Promise<void>((ok) => { server = app.listen(0, ok); });
@@ -163,5 +172,17 @@ describe("a small hill village", () => {
     const names = body.candidates.map((c: { name: string }) => c.name);
     expect(names).toEqual(expect.arrayContaining(["Ukhimath Falls", "Kalimath Temple"]));
     expect(names).not.toContain("Border Falls");
+  });
+
+  // Last: a hanging service is then skipped for half a minute.
+  it("never gets stuck when a map service doesn't answer", { timeout: 20000 }, async () => {
+    wikiHangs = true;
+    const t0 = Date.now();
+    const { status, body } = await get("/api/candidates?place=chopta&moods=heritage");
+    wikiHangs = false;
+    expect(status).toBe(200);
+    expect(body.partial).toBe(true);
+    expect(body.candidates.length).toBeGreaterThan(3);
+    expect(Date.now() - t0).toBeLessThan(10000);
   });
 });

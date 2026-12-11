@@ -34,7 +34,8 @@ export async function generatePlan(raw: TripInput, onStep: (i: number) => void =
   let offers = moodsFor(place, { live });
   if (source === "free" && !sample) {
     try {
-      const f = await placeFeatures(place);
+      // Usually already checked on the setup screen; never hold the plan up for it.
+      const f = await Promise.race([placeFeatures(place), new Promise<never>((_, no) => setTimeout(() => no(new Error("slow")), 8000))]);
       offers = withPlaceHints(place, f.moods);
     } catch {}
   }

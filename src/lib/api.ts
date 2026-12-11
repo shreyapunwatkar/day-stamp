@@ -7,6 +7,10 @@ export class DataUnavailable extends Error {
   }
 }
 
+/** How long the app waits for each kind of answer before going on without it. */
+const WAIT_MS: [RegExp, number][] = [[/^\/api\/health/, 6000], [/^\/api\/features/, 25000], [/^\/api\/candidates/, 55000]];
+const waitFor = (url: string) => WAIT_MS.find(([re]) => re.test(url))?.[1] ?? 30000;
+
 async function call<T>(url: string, init?: RequestInit, cacheKey?: string): Promise<T> {
   const k = cacheKey ? `dp.c.${cacheKey}` : undefined;
   if (k) {
@@ -16,9 +20,12 @@ async function call<T>(url: string, init?: RequestInit, cacheKey?: string): Prom
     } catch {}
   }
   let r: Response;
+  const ms = waitFor(url);
+  const signal = typeof AbortSignal !== "undefined" && "timeout" in AbortSignal ? AbortSignal.timeout(ms) : undefined;
   try {
-    r = await fetch(url, init);
-  } catch {
+    r = await fetch(url, { ...init, signal: init?.signal ?? signal });
+  } catch (e) {
+    if ((e as Error)?.name === "TimeoutError") throw new DataUnavailable("The map services are slow right now, so this plan uses what we know about the place.", "timeout");
     throw new DataUnavailable("You seem to be offline, so live map data is unavailable.", "offline");
   }
   const body = await r.json().catch(() => ({}));
