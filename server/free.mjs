@@ -35,6 +35,23 @@ function queue(gapMs) {
     return run;
   };
 }
+/**
+ * Remembers an answer for a while (15 minutes), shared by every request on this server: the mood question and the
+ * plan ask for the same sights, so the plan reuses what the mood question already found. Failures aren't kept.
+ */
+const memoStore = new Map();
+function memo(key, fn) {
+  const ttl = Number(process.env.FREE_MEMO_MS ?? (process.env.VITEST ? 0 : 900_000));
+  const hit = memoStore.get(key);
+  if (hit && Date.now() - hit.at < ttl) return hit.p;
+  const p = fn();
+  memoStore.set(key, { at: Date.now(), p });
+  p.catch(() => { if (memoStore.get(key)?.p === p) memoStore.delete(key); });
+  if (memoStore.size > 300) memoStore.delete(memoStore.keys().next().value);
+  return p;
+}
+const spot = ({ lat, lng }) => `${lat.toFixed(3)},${lng.toFixed(3)}`;
+
 const nominatimQueue = queue(Number(process.env.NOMINATIM_GAP_MS ?? 1100));
 // About 170 requests a minute at most: under Wikimedia's 200 a minute for identified apps.
 const wikiQueue = queue(Number(process.env.WIKI_GAP_MS ?? 350));
@@ -63,7 +80,8 @@ function pause(service, r) {
 }
 const busyError = (service) => new FreeMapError(`${service} returned an error (429: too many requests, try again in a minute).`);
 
-async function getJson(url, service, q) {
+/** `optional`: a search the plan can do without; it waits at most 3 seconds and isn't asked twice. */
+async function getJson(url, service, q, optional = false) {
   return q(async () => {
     let r;
     for (let attempt = 0; attempt < 2; attempt++) {
@@ -72,13 +90,13 @@ async function getJson(url, service, q) {
         // Never wait long on one answer: a service that hangs would hold up every request behind it.
         r = await fetch(url, {
           headers: { "User-Agent": UA, Accept: "application/json", "Accept-Language": "en" },
-          signal: AbortSignal.timeout(Number(process.env.FREE_TIMEOUT_MS ?? 10000)),
+          signal: AbortSignal.timeout(Math.min(Number(process.env.FREE_TIMEOUT_MS ?? 10000), optional ? 3000 : Infinity)),
         });
       } catch {
         // No answer in time. Wikimedia (photos, extra sights) is optional, so it is left alone for half a minute;
         // OpenStreetMap finds the place itself, so it is always asked again.
         if (groupOf(service) === "wikimedia") pausedUntil.set("wikimedia", Date.now() + 30_000);
-        else if (attempt === 0) continue; // one more try: without OpenStreetMap there is no plan
+        else if (attempt === 0 && !optional) continue; // one more try: without OpenStreetMap there is no plan
         logRefusal(service, "no answer");
         throw new FreeMapError(`${service} didn't answer. Check your internet connection.`);
       }
@@ -100,8 +118,8 @@ async function getJson(url, service, q) {
   });
 }
 
-const nominatim = (params) =>
-  getJson(`https://nominatim.openstreetmap.org/search?${new URLSearchParams({ format: "jsonv2", ...params })}`, "OpenStreetMap", nominatimQueue);
+const nominatim = (params, optional = false) =>
+  getJson(`https://nominatim.openstreetmap.org/search?${new URLSearchParams({ format: "jsonv2", ...params })}`, "OpenStreetMap", nominatimQueue, optional);
 const wikipedia = (params) =>
   getJson(`https://en.wikipedia.org/w/api.php?${new URLSearchParams({ action: "query", format: "json", formatversion: "2", ...params })}`, "Wikipedia", wikiQueue);
 const commons = (params) =>
@@ -191,25 +209,51 @@ const overpassQueue = queue(Number(process.env.OVERPASS_GAP_MS ?? 1000));
 // A mirror that failed is skipped for 10 minutes, so one slow server doesn't slow every plan.
 const overpassDown = new Map();
 export async function overpass(query) {
-  return overpassQueue(async () => {
-    let last;
-    for (const url of OVERPASS) {
-      if (Date.now() - (overpassDown.get(url) ?? 0) < Number(process.env.OVERPASS_COOLDOWN_MS ?? 600_000)) { last ??= "is busy"; continue; }
-      try {
-        const r = await fetch(url, {
-          method: "POST",
-          headers: { "User-Agent": UA, Accept: "application/json", "Content-Type": "application/x-www-form-urlencoded" },
-          body: new URLSearchParams({ data: query }),
-          signal: AbortSignal.timeout(Number(process.env.OVERPASS_TIMEOUT_MS ?? 15000)),
-        });
-        if (!r.ok) { last = `returned an error (${r.status})`; overpassDown.set(url, Date.now()); logRefusal("OpenStreetMap place search", r.status); continue; }
-        return await r.json();
-      } catch {
-        last = "didn't answer";
-        overpassDown.set(url, Date.now());
-      }
-    }
-    throw new FreeMapError(`OpenStreetMap's place search ${last ?? "isn't set up"}. Try again in a minute.`);
+  return overpassQueue(() => {
+    const cool = Number(process.env.OVERPASS_COOLDOWN_MS ?? 600_000);
+    const live = OVERPASS.filter((u) => Date.now() - (overpassDown.get(u) ?? 0) >= cool);
+    if (!live.length) return Promise.reject(new FreeMapError(`OpenStreetMap's place search ${OVERPASS.length ? "is busy" : "isn't set up"}. Try again in a minute.`));
+    // The first server is asked; if it hasn't answered in a few seconds (or fails), the next is asked too,
+    // and the first good answer is used. One slow server no longer holds up the plan.
+    const hedge = Number(process.env.OVERPASS_HEDGE_MS ?? 4000);
+    const stop = new AbortController();
+    let last = "didn't answer";
+    const ask = async (url) => {
+      const r = await fetch(url, {
+        method: "POST",
+        headers: { "User-Agent": UA, Accept: "application/json", "Content-Type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({ data: query }),
+        signal: AbortSignal.any([stop.signal, AbortSignal.timeout(Number(process.env.OVERPASS_TIMEOUT_MS ?? 10000))]),
+      });
+      if (!r.ok) { last = `returned an error (${r.status})`; logRefusal("OpenStreetMap place search", r.status); throw new Error(last); }
+      const j = await r.json(); // a server with a broken database answers with a web page, not data
+      if (!Array.isArray(j?.elements) || (!j.elements.length && /error/i.test(String(j.remark ?? "")))) throw new Error("no data");
+      return j;
+    };
+    return new Promise((resolve, reject) => {
+      let i = 0, running = 0, done = false;
+      const next = () => {
+        if (done) return;
+        if (i >= live.length) {
+          if (!running) { done = true; reject(new FreeMapError(`OpenStreetMap's place search ${last}. Try again in a minute.`)); }
+          return;
+        }
+        const url = live[i++];
+        running++;
+        const timer = setTimeout(next, hedge);
+        ask(url).then(
+          (j) => { if (done) return; done = true; clearTimeout(timer); stop.abort(); resolve(j); },
+          () => {
+            running--;
+            clearTimeout(timer);
+            if (done) return;
+            overpassDown.set(url, Date.now()); // skipped for 10 minutes
+            next();
+          },
+        );
+      };
+      next();
+    });
   });
 }
 
@@ -246,7 +290,7 @@ const OSM_KINDS = {
 
 export async function osmByKind(center, kind, radiusKm = 10, limit = 15) {
   const k = OSM_KINDS[kind];
-  const rows = await nominatim({ q: k.phrase, limit: String(limit), extratags: "1", addressdetails: "1", bounded: "1", viewbox: box(center, radiusKm) });
+  const rows = await memo(`kind:${spot(center)}:${kind}:${radiusKm}:${limit}`, () => nominatim({ q: k.phrase, limit: String(limit), extratags: "1", addressdetails: "1", bounded: "1", viewbox: box(center, radiusKm) }));
   // Nearest first: Nominatim's own order inside the box is arbitrary.
   const dist = (r) => km(center, { lat: Number(r.lat), lng: Number(r.lon) });
   return rows
@@ -605,7 +649,8 @@ export function km(a, b) {
  * Wikipedia sights for the place, best first: the place's attraction list, then articles near its centre;
  * within each, those with a photo, then nearer ones. Anything over 30 km away is left out.
  */
-async function sightsNear(where, wide = false) {
+const sightsNear = (where, wide = false) => memo(`wiki:${spot(where)}:${where.label}:${wide}`, () => sightsNearNow(where, wide));
+async function sightsNearNow(where, wide) {
   // The list is optional (many towns have none); the nearby search is not.
   const listed = await wikiAttractions(where.label).catch(() => []);
   const nearby = [...(await wikiNearby(where, 10)), ...(wide ? await wikiRing(where, 30) : [])];
@@ -668,7 +713,7 @@ nwr${a}[boundary=protected_area][~"^(wikidata|wikipedia)$"~"."];
 
 /** Named places to visit near a point from OpenStreetMap, best first: well-known ones (with Wikidata), then nearer. */
 export async function overpassSights(where, radiusKm) {
-  const j = await overpass(sightQuery(where, radiusKm));
+  const j = await memo(`osm:${spot(where)}:${radiusKm}`, () => overpass(sightQuery(where, radiusKm)));
   const out = [];
   for (const e of j.elements ?? []) {
     const t = e.tags ?? {};
@@ -719,12 +764,13 @@ const typesFor = (moods) => {
   out.push(...BASE_TYPES);
   return [...new Set(out)].filter((t) => SEARCH_TYPES.includes(t)).slice(0, 10);
 };
-export async function nominatimSights(where, radiusKm, until = Infinity, moods) {
+export async function nominatimSights(where, radiusKm, until = Infinity, moods, enough = () => false) {
   const rows = [];
   for (const phrase of moods ? typesFor(moods) : SEARCH_TYPES) {
-    if (Date.now() > until) break; // out of time: plan with what was found
+    if (Date.now() > until || enough()) break; // out of time, or enough found elsewhere: plan with what there is
     try {
-      rows.push(...(await nominatim({ q: phrase, limit: "12", extratags: "1", addressdetails: "1", bounded: "1", viewbox: box(where, radiusKm) })));
+      rows.push(...(await memo(`type:${spot(where)}:${radiusKm}:${phrase}`, () =>
+        nominatim({ q: phrase, limit: "12", extratags: "1", addressdetails: "1", bounded: "1", viewbox: box(where, radiusKm) }, true))));
     } catch {}
   }
   const seen = new Set();
@@ -797,7 +843,7 @@ function fromTags(x, place, photo) {
 export async function freeCandidates({ where, moods }) {
   // A plan should be ready in about half a minute: the extra searches stop when time runs out.
   const t0 = Date.now();
-  const budget = Number(process.env.PLAN_BUDGET_MS ?? 25000);
+  const budget = Number(process.env.PLAN_BUDGET_MS ?? 20000);
   const timeLeft = () => budget - (Date.now() - t0);
   const want = new Set(moods);
   const kinds = ["restaurant", "cafe"];
@@ -807,6 +853,15 @@ export async function freeCandidates({ where, moods }) {
   if (want.has("hills")) kinds.push("viewpoint");
 
   let partial = false;
+  // Every named place to visit on OpenStreetMap, asked at once (the mood question usually asked already,
+  // so this is often instant). Small places get a wider search below.
+  let extra = [];
+  const key = (x) => `${x.e.type}/${x.e.id}`;
+  const overDone = overpassSights(where, 20).then((x) => {
+    const have = new Set(x.map(key));
+    extra = [...x, ...extra.filter((e) => !have.has(key(e)))];
+    return true;
+  }, () => false);
   const [sights, ...osm] = await Promise.all([
     // If Wikipedia is busy, plan with OpenStreetMap places only, and don't keep that answer.
     sightsNear(where).catch(() => { partial = true; return []; }),
@@ -816,21 +871,21 @@ export async function freeCandidates({ where, moods }) {
 
   // When Wikipedia gave few sights, OpenStreetMap's search by type starts now, alongside the full-data search
   // below (they use different servers), so a slow answer from one doesn't use up the other's time.
+  // It stops as soon as there are enough places from anywhere.
+  const enough = () => extra.length + sights.length >= 14;
   const byType = sights.length < 4
-    ? nominatimSights(where, 25, t0 + budget - 4000, moods).catch(() => [])
+    ? nominatimSights(where, 25, t0 + budget - 4000, moods, enough).catch(() => [])
     : undefined;
 
-  // Every named place to visit on OpenStreetMap. Small places get a wider search, so a hill village still gets
-  // its peaks, waterfalls, lakes and temples a short drive away.
-  let extra = [];
-  for (const r of [12, 30, 50]) {
-    if (timeLeft() < 15000) break;
+  // A small place: a wider search, so a hill village still gets its peaks, waterfalls, lakes and temples
+  // a short drive away.
+  // If it is slow, the searches below go ahead without it (it still counts if it answers in time).
+  const overOk = await Promise.race([overDone, wait(3000).then(() => false)]);
+  if (overOk && extra.length + sights.length < 12 && timeLeft() > 12000) {
     try {
-      extra = await overpassSights(where, r);
-    } catch {
-      break; // the searches below stand in for it
-    }
-    if (extra.length + sights.length >= 12) break;
+      const wide = await overpassSights(where, 45);
+      if (wide.length > extra.length) extra = wide;
+    } catch {} // the searches below stand in for it
   }
   // A small place, or Overpass unavailable: Wikipedia in a wider ring, and OpenStreetMap's search by type.
   if (!byType && extra.length + sights.length < 12 && timeLeft() > 10000) {
@@ -839,14 +894,14 @@ export async function freeCandidates({ where, moods }) {
     sights.push(...ring.filter((x) => !have.has(x.p.pageid)));
   }
   const addFound = (found) => {
-    const have = new Set(extra.map((x) => `${x.e.type}/${x.e.id}`));
-    extra.push(...found.filter((x) => !have.has(`${x.e.type}/${x.e.id}`)));
+    const have = new Set(extra.map(key));
+    extra.push(...found.filter((x) => !have.has(key(x))));
   };
   if (byType) addFound(await byType);
   else if (extra.length + sights.length < 12) {
     // Almost no sights yet: always allow a few searches.
     const until = extra.length + sights.length < 6 ? Math.max(t0 + budget - 8000, Date.now() + 10000) : t0 + budget - 8000;
-    addFound(await nominatimSights(where, 20, until, moods).catch(() => []));
+    addFound(await nominatimSights(where, 20, until, moods, enough).catch(() => []));
   }
   // Food: OpenStreetMap's own data when the search found little (villages, treks, small islands).
   const foodCount = osm.filter((l) => ["restaurant", "cafe"].includes(l[0]?.kind)).reduce((n, l) => n + l.length, 0);
@@ -901,6 +956,16 @@ export async function freeCandidates({ where, moods }) {
   return { candidates: out, partial };
 }
 
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const OSM_FIRST = [["beach", 20, 5], ["bar", 8, 10], ["viewpoint", 20, 6]];
+/** Asks, in the background, for what nearly every plan for this place will need. Answers are remembered (memo). */
+function warmUp(where, wiki) {
+  if (process.env.VITEST) return;
+  for (const k of ["restaurant", "cafe"]) osmByKind(where, k, 8, 30).catch(() => {});
+  // A small place with few Wikipedia sights: its plan searches by type, so those searches start now.
+  wiki.then((s) => { if (s.length < 4) nominatimSights(where, 25, Date.now() + 20000, ["sights"]).catch(() => {}); });
+}
+
 /**
  * Which moods the place offers, from what is actually there.
  * Slow and food, Sights and Shopping are always offered; the others need the feature nearby.
@@ -908,13 +973,14 @@ export async function freeCandidates({ where, moods }) {
 export async function freeFeatures(where) {
   let partial = false;
   const failed = () => { partial = true; return []; };
-  const [sights, beaches, bars, views] = await Promise.all([
-    sightsNear(where).catch(failed),
-    osmByKind(where, "beach", 20, 5).catch(failed),
-    osmByKind(where, "bar", 8, 10).catch(failed),
-    osmByKind(where, "viewpoint", 20, 6).catch(failed),
-  ]);
-  const more = await overpassSights(where, 20).catch(() => []);
+  const wiki = sightsNear(where).catch(failed);
+  const all = OSM_FIRST.map(([k, r, n]) => osmByKind(where, k, r, n).catch(failed));
+  const osmAll = overpassSights(where, 20).catch(() => []); // the plan reuses it
+  // While the person picks their moods, the searches every plan needs start now, so the plan finds them ready.
+  warmUp(where, wiki);
+  const [sights, beaches, bars, views] = await Promise.all([wiki, ...all]);
+  // OpenStreetMap's full data is optional here: when its servers are slow, the moods don't wait long for it.
+  const more = await Promise.race([osmAll, wait(2500).then(() => [])]);
   const count = (m) => sights.filter((x) => x.rule.moods.includes(m)).length + more.filter((x) => x.kind.moods.includes(m)).length;
   const moods = ["slow-food", "sights", "shopping"];
   // Real features only: two beaches within about 12 km (not one river bank), several hills or viewpoints.
