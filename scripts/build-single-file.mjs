@@ -30,23 +30,9 @@ html = html
   .replace(/\s*<link rel="manifest"[^>]*>/, "")
   .replaceAll("`icon.svg`", `\`${icon}\``);
 
-// 3. Fonts: Google Fonts' CSS with each font file (latin only) embedded, so the text looks the same offline.
-const FONTS = "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Instrument+Serif:ital@0;1&display=swap";
-const UA = { "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36" };
-const css = await (await fetch(FONTS, { headers: UA })).text();
-const latin = [...css.matchAll(/\/\* latin \*\/\s*(@font-face\s*{[^}]+})/g)].map((m) => m[1]);
-if (latin.length < 3) throw new Error("Couldn't read the fonts from Google Fonts.");
-const files = new Map();
-for (const face of latin) for (const [, url] of face.matchAll(/url\((https:[^)]+\.woff2)\)/g)) files.set(url, null);
-for (const url of files.keys()) {
-  const r = await fetch(url);
-  if (!r.ok) throw new Error(`Font download failed: ${url}`);
-  files.set(url, `data:font/woff2;base64,${Buffer.from(await r.arrayBuffer()).toString("base64")}`);
-}
-const fontCss = latin.map((f) => f.replace(/url\((https:[^)]+\.woff2)\)/g, (_, u) => `url(${files.get(u)})`)).join("\n");
-html = html
-  .replace(/\s*<link rel="preconnect"[^>]*>/g, "")
-  .replace(/<link href="https:\/\/fonts\.googleapis\.com[^>]*>/, `<style>${fontCss}</style>`);
+// 3. Fonts: they ship with the app (src/fonts.css), so each font file is embedded in the CSS above.
+html = html.replace(/url\(\.\/([^)]+\.woff2)\)/g, (_, f) => `url(${dataUri(path.join("assets", f), "font/woff2")})`);
+if (/\.woff2\)/.test(html.replace(/url\(data:[^)]+\)/g, ""))) throw new Error("A font file was not embedded.");
 
 // 3b. Photos that ship with the app (the sample places): embedded, since this file can't load them from elsewhere.
 const photoPaths = new Set([...html.matchAll(/photos\/sample\/[a-z0-9-]+\.jpg/g)].map((m) => m[0]));
