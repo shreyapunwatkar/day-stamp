@@ -3,7 +3,7 @@
 // - CSS, JavaScript, the app icon and the two fonts are embedded, so nothing is fetched from elsewhere.
 // - The /api requests fail on their own, so the app uses the Goa and Jaipur samples and general plans.
 // - It refuses to write the file if a key, an .env value or a Firebase config is inside.
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 const dist = path.resolve("dist");
@@ -62,7 +62,10 @@ if (/AIza[0-9A-Za-z_-]{30,}/.test(html)) problems.push("a Google API key");
 if (/-----BEGIN [A-Z ]*PRIVATE KEY/.test(html)) problems.push("a private key");
 if (/[?&]key=[A-Za-z0-9_-]{10,}/.test(html)) problems.push("a key in a URL");
 if (/firebaseapp\.com|authDomain:"[^"]/.test(html)) problems.push("a Firebase config");
-if (!/apiKey:void 0/.test(html)) problems.push("a Firebase apiKey that isn't empty");
+// Accounts must be off in the preview: Firebase is then never loaded, and no apiKey is set anywhere.
+if (/apiKey:"[^"]+"/.test(html)) problems.push("a Firebase apiKey that isn't empty");
+const fbChunk = readdirSync(path.join(dist, "assets")).find((f) => f.startsWith("firebase-impl-"));
+if (fbChunk && /apiKey:"[^"]+"/.test(readFileSync(path.join(dist, "assets", fbChunk), "utf8"))) problems.push("a Firebase apiKey in the accounts code");
 const external = [...html.matchAll(/(?:src|href)="(https?:[^"]+)"/g)].map((m) => m[1]);
 if (external.length) problems.push(`files loaded from elsewhere: ${external.join(", ")}`);
 if (problems.length) { console.error("Not written: " + [...new Set(problems)].join("; ")); process.exit(1); }
