@@ -128,6 +128,8 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
   text-transform: uppercase;
   color: var(--ink-2);
 }
+/* Titles inside the boxes (Type a place, Days, Your day…): clear enough to scan at a glance. */
+.field .eyebrow { font-size: 12.5px; font-weight: 700; letter-spacing: 0.12em; color: var(--ink); }
 .display {
   margin: 0;
   font-weight: 800;
