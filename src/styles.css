@@ -216,7 +216,7 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
   padding: 0;
   outline: none;
 }
-.field input::placeholder { color: var(--ink-3); opacity: 1; font-weight: 500; }
+.field input::placeholder { color: var(--ink-3); opacity: 0.55; font-weight: 400; }
 .field .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 
 .big-num { font-family: "Instrument Serif", Georgia, serif; font-style: italic; font-size: 24px; line-height: 1; margin-top: 2px; }
@@ -638,18 +638,5 @@ details.facts-wrap summary { cursor: pointer; font-size: 12px; font-weight: 600;
 
 .welcome-getapp { margin-top: 18px; }
 
-/* Days: typeable number + quick picks */
-.days-input {
-  display: block; width: 2.6ch; padding: 0 0 2px; margin-top: 6px; border: 0; border-radius: 0; background: transparent;
-  font-family: "Instrument Serif", Georgia, serif; font-style: italic; font-size: 34px; line-height: 1;
-  color: inherit; text-align: left; border-bottom: 2px dashed color-mix(in srgb, currentColor 35%, transparent);
-}
-.days-input:focus { outline: none; border-bottom-color: currentColor; }
-.days-field label { display: block; }
-.days-quick { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
-.days-chip {
-  height: 36px; min-width: 44px; padding: 0 14px; border-radius: 999px;
-  background: var(--card); border: 1px solid var(--card-border);
-  font-weight: 600; font-size: 13px; transition: background 0.2s, color 0.2s;
-}
-.days-chip.on { background: var(--strong); color: var(--on-strong); border-color: transparent; }
+/* Days: typed like the place field */
+.days-label { display: block; flex: 1; min-width: 0; }

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// Days on Setup: type a number or tap a quick choice, so a 15-day trip is not 15 taps.
+// Days on Setup: type a number so a 15-day trip is not 15 taps.
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -25,12 +25,13 @@ describe("Days field", () => {
     expect(input.value).toBe("15");
   });
 
-  it("a quick choice sets the days in one tap", async () => {
+  it("the + and − buttons still work", async () => {
     const spy = vi.fn();
     render(<Harness spy={spy} />);
-    await userEvent.click(screen.getByRole("button", { name: "10" }));
-    expect(spy).toHaveBeenLastCalledWith(10);
-    expect(screen.getByRole("button", { name: "10" }).getAttribute("aria-pressed")).toBe("true");
+    await userEvent.click(screen.getByRole("button", { name: "More days" }));
+    expect(spy).toHaveBeenLastCalledWith(3);
+    await userEvent.click(screen.getByRole("button", { name: "Fewer days" }));
+    expect(spy).toHaveBeenLastCalledWith(2);
   });
 
   it("keeps the number between 1 and the longest trip", async () => {
