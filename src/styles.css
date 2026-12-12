@@ -216,7 +216,9 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
   padding: 0;
   outline: none;
 }
-.field input::placeholder { color: var(--ink-3); opacity: 0.55; font-weight: 400; }
+/* Hints in every typing box: smaller and lighter than what you type, so they never look filled in.
+   The box itself stays 16 px so phones don't zoom in on tap. */
+input::placeholder, textarea::placeholder { color: var(--ink-3); opacity: 0.6; font-weight: 400; font-size: 14px; letter-spacing: 0; }
 .field .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 
 .big-num { font-family: "Instrument Serif", Georgia, serif; font-style: italic; font-size: 24px; line-height: 1; margin-top: 2px; }
@@ -498,7 +500,7 @@ details.facts-wrap summary { cursor: pointer; font-size: 12px; font-weight: 600;
 .msg.me { align-self: flex-end; background: var(--strong); color: var(--on-strong); border-bottom-right-radius: 6px; }
 .msg.bot { align-self: flex-start; background: var(--card-strong); border: 1px solid var(--card-border); border-bottom-left-radius: 6px; }
 .composer { display: flex; gap: 8px; margin-top: 16px; } /* in the flow, after the moods: never on top of them */
-.composer input { flex: 1; height: 50px; border-radius: 999px; padding: 0 18px; border: 1px solid var(--card-border); background: var(--card-strong); outline: none; font-size: 15px; }
+.composer input { flex: 1; height: 50px; border-radius: 999px; padding: 0 18px; border: 1px solid var(--card-border); background: var(--card-strong); outline: none; font-size: 16px; }
 .composer button { width: 50px; height: 50px; border-radius: 50%; background: var(--strong); color: var(--on-strong); font-size: 18px; }
 @keyframes rise { from { transform: translateY(40px); opacity: 0; } }
 @keyframes fade { from { opacity: 0; } }
