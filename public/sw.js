@@ -1,7 +1,7 @@
-/* day.stamp offline helper. Pages: network first, saved copy when offline.
+/* day.stamp offline helper. Pages: always network first, saved copy only when offline.
    App files and photos: saved copy first, refreshed in the background.
    /api answers are never stored here: the server has its own cache. */
-const CACHE = "daystamp-v2";
+const CACHE = "daystamp-v3";
 const CORE = ["./", "index.html", "manifest.webmanifest", "icon.svg", "icon-small.svg", "icon-192.png", "icon-512.png"];
 
 self.addEventListener("install", (e) => {
@@ -21,21 +21,20 @@ self.addEventListener("fetch", (e) => {
   if (url.origin !== location.origin || url.pathname.includes("/api/")) return;
 
   if (req.mode === "navigate") {
-    // The newest page when the network answers quickly; on a slow network the saved page opens at once
-    // (after 1.5 s at most) and the new one is saved in the background for the next open.
-    const fresh = fetch(req).then((res) => {
+    // Always the newest page from the network (skipping the browser's own cache), so an installed app
+    // never gets stuck on an old version. The saved page is used only when offline, or after 6 s.
+    const fresh = fetch(req, { cache: "no-store" }).then((res) => {
       if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put("./", copy)); }
       return res;
     });
     const saved = () => caches.match("./").then((r) => r || caches.match("index.html"));
     e.respondWith(
-      saved().then((hit) => {
-        if (!hit) return fresh;
-        const wait = new Promise((done) => setTimeout(() => done(hit), 1500));
-        return Promise.race([fresh.catch(() => hit), wait]);
+      new Promise((done) => {
+        const timer = setTimeout(() => saved().then((hit) => hit && done(hit)), 6000);
+        fresh.then((res) => { clearTimeout(timer); done(res); },
+          () => { clearTimeout(timer); saved().then((hit) => done(hit || Response.error())); });
       }),
     );
-    e.waitUntil(fresh.then(() => undefined, () => undefined));
     return;
   }
 

@@ -27,7 +27,20 @@ export function setupInstall() {
   window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); offer = e as InstallPrompt; tell(); });
   window.addEventListener("appinstalled", () => { offer = null; tell(); });
   if (canHost()) {
-    window.addEventListener("load", () => { navigator.serviceWorker.register("sw.js").catch(() => {}); });
+    window.addEventListener("load", () => {
+      // Always check sw.js itself on the network, and look for a new version each time the app comes back.
+      navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then((reg) => {
+        document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") reg.update().catch(() => {}); });
+      }).catch(() => {});
+    });
+    // A new version took over: reload once so the screen shows it (not on the very first install).
+    const hadController = !!navigator.serviceWorker.controller;
+    let reloaded = false;
+    navigator.serviceWorker.addEventListener("controllerchange", () => {
+      if (!hadController || reloaded) return;
+      reloaded = true;
+      window.location.reload();
+    });
   }
 }
 
