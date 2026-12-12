@@ -194,8 +194,8 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 .time-pick:last-child { text-align: right; }
 .time-pick:hover { background: var(--card-strong); }
 .time-pick:active { transform: scale(0.97); }
-.time-pick .big-num { font-size: 26px; }
-.day-times .arrow { color: var(--ink-3); font-size: 18px; }
+.time-pick .big-num { font-size: 20px; }
+.day-times .arrow { color: var(--ink-3); font-size: 15px; }
 .day-bar { position: relative; height: 8px; margin-top: 12px; border-radius: 999px; background: var(--track); overflow: hidden; }
 .day-bar .fill { position: absolute; top: 0; bottom: 0; border-radius: 999px; background: linear-gradient(90deg, var(--accent), var(--strong)); transition: left .35s cubic-bezier(.2,.8,.2,1), width .35s cubic-bezier(.2,.8,.2,1); }
 .day-bar .tick { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--card-strong); opacity: .8; }
