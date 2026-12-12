@@ -1,6 +1,6 @@
 // "Share this plan": a link that holds only the trip's choices (place, days, times, moods), never the hotel,
 // a name or stamps. Whoever opens it gets the same plan made on their own phone. No account or database needed.
-import { normalizeMoods, type TripInput } from "./types";
+import { MAX_DAYS, normalizeMoods, type TripInput } from "./types";
 
 const PARAM = "trip";
 
@@ -25,7 +25,7 @@ export function decodeTrip(search: string): TripInput | undefined {
       typeof v === "number" && Number.isFinite(v) ? Math.min(hi, Math.max(lo, Math.round(v))) : dflt;
     return {
       place,
-      days: num(d.d, 1, 14, 1),
+      days: num(d.d, 1, MAX_DAYS, 1),
       hours: num(d.h, 2, 24, 8),
       start: num(d.s, 0, 23 * 60 + 30, 9 * 60),
       hotel: "",

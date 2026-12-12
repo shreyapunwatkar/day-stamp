@@ -164,3 +164,6 @@ export interface Plan {
   savedNearby: SavedNearby[];
   checkedInStopId?: string;
 }
+
+/** The longest trip the planner accepts, in days. */
+export const MAX_DAYS = 30;

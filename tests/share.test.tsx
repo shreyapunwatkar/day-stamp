@@ -26,7 +26,7 @@ describe("share link", () => {
     expect(decodeTrip("?trip=%%%")).toBeUndefined();
     expect(decodeTrip("")).toBeUndefined();
     const odd = btoa(JSON.stringify({ p: "<b>Goa</b>", d: 99, h: 100, s: -5, m: ["beach", "hack"] }));
-    expect(decodeTrip(`?trip=${odd}`)).toEqual({ place: "bGoa/b", days: 14, hours: 24, start: 0, hotel: "", moods: ["beach"] });
+    expect(decodeTrip(`?trip=${odd}`)).toEqual({ place: "bGoa/b", days: 30, hours: 24, start: 0, hotel: "", moods: ["beach"] });
   });
 
   it("a friend on a first visit adds a name, then gets the plan", { timeout: 20000 }, async () => {

@@ -5,7 +5,8 @@ import { useApp } from "../store";
 import { mapsSource, placeFeatures, type MapsSource } from "../lib/api";
 import { findSampleCity } from "../data/sample";
 import { moodsFor, withPlaceHints } from "../lib/moods";
-import { MOODS, type Mood } from "../lib/types";
+import { MAX_DAYS, MOODS, type Mood } from "../lib/types";
+import { DaysField } from "../components/DaysField";
 import { StampSet } from "../components/Photo";
 import { NavBar } from "../components/NavBar";
 
@@ -80,18 +81,7 @@ export function Setup() {
           />
         </label>
 
-        <div className="glass field">
-          <div className="row">
-            <div>
-              <span className="eyebrow" id="days-l">Days</span>
-              <div className="big-num" aria-live="polite" aria-labelledby="days-l">{input.days}</div>
-            </div>
-            <div className="steppers">
-              <button type="button" className="round-btn" aria-label="Fewer days" disabled={input.days <= 1} onClick={() => setInput({ days: input.days - 1 })}>−</button>
-              <button type="button" className="round-btn" aria-label="More days" disabled={input.days >= 14} onClick={() => setInput({ days: input.days + 1 })}>+</button>
-            </div>
-          </div>
-        </div>
+        <DaysField days={input.days} max={MAX_DAYS} onChange={(days) => setInput({ days })} />
 
         <DayTimes start={start} hours={input.hours} onChange={(s, h) => setInput({ start: s, hours: h })} />
 
