@@ -101,7 +101,7 @@ describe("general plans", () => {
     expect(r.message).not.toMatch(/km/);
     // The covered stop (the heritage stop) is already on this day, so there is nothing to swap in: it says so.
     expect(r.plan).toBeUndefined();
-    expect(r.message).toMatch(/couldn't find/);
+    expect(r.message).toMatch(/café or museum near it on the map/);
     // On Bengaluru's city plan the museum is free, so the park becomes the museum.
     const city = buildGeneralPlan(input("Bengaluru", { hours: 6, moods: ["slow-food"] }));
     const park = city.days[0].stops.findIndex((s) => s.name === "A park or garden");

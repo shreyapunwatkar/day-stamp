@@ -2,6 +2,7 @@
 import type { Candidate, Day, Plan, Stop } from "./types";
 import { MAX_RAIN_KM, dayStartMinutes, estimateLeg, fmtDuration, fmtTime, generalSlotOk, haversineKm, legBetween, retime, toStop, withTripFallbacks } from "./planner";
 import { generalDayOf, isGeneralId } from "./general";
+import { coveredNearbyUrl } from "./directions";
 
 export type Intent =
   | "shorter-lunch"
@@ -31,6 +32,7 @@ export interface ChatOption {
   detail: string;
   disabled?: boolean;
   verify?: boolean; // the option relies on an unchecked hint
+  href?: string; // opens the map instead of changing the plan
 }
 
 const typeWord: Record<Stop["type"], string> = { sight: "sight", food: "food stop", view: "viewpoint", walk: "walk" };
@@ -114,9 +116,10 @@ export function chatOptions(plan: Plan, t: EditTarget): ChatOption[] {
         ? `Stop ${t.stop + 1} is already a possible indoor option`
         : indoorAlt
           ? `Stop ${t.stop + 1} becomes ${indoorAlt.name}, a possible indoor option`
-          : "No possible indoor option nearby in this plan",
-      disabled: stop.indoor || !indoorAlt,
+          : "Find a café or museum near this stop on the map",
+      disabled: stop.indoor,
       verify: stop.indoor || !!indoorAlt,
+      href: !stop.indoor && !indoorAlt ? coveredNearbyUrl(stop) : undefined,
     },
     {
       intent: "less-walking",
@@ -163,7 +166,7 @@ function applyIntentRaw(plan: Plan, intent: Intent, t: EditTarget): EditResult {
     case "indoors": {
       if (stop.indoor) return { message: `${stop.name} is already a possible indoor option. Verify that it's covered before you go.` };
       const alt = bestReplacement(plan, t, (c) => c.indoor && (c.type === "food") === (stop.type === "food"));
-      if (!alt) return { message: "I couldn't find a possible indoor option nearby in this plan." };
+      if (!alt) return { message: `No covered place in this plan is near ${stop.name}. Tap "Indoors instead" to find a café or museum near it on the map.` };
       return {
         plan: replaceStop(plan, t, alt),
         message: isGeneralId(alt.id)

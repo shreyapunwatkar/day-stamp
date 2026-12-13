@@ -10,7 +10,7 @@ import { FactList, legText } from "../components/Trust";
 import { NavBar } from "../components/NavBar";
 import { generalBanner } from "../lib/general";
 import { placePhoto } from "../lib/api";
-import { directionsUrl } from "../lib/directions";
+import { coveredNearbyUrl, directionsUrl } from "../lib/directions";
 
 /** Stops already looked up this session, found or not, so a miss isn't asked again. */
 const tried = new Set<string>();
@@ -51,11 +51,17 @@ function Ticket({ stop, n, sample, onStamp, findPhoto, here }: { stop: Stop; n: 
       </div>
       <p className="reason">{stop.reason}</p>
       <div className="perf" />
-      {/* Rain only when there is a real covered place nearby; a generic tip on every card is clutter. */}
-      {stop.fallback.rainCandidateId && (
+      {/* Every stop has a rain plan: a covered place from the trip when one is near, else the map. */}
+      {stop.fallback.rainCandidateId ? (
         <p className="fallback">
           <b>Rain:</b> {stop.fallback.rain.replace(/^If it rains: /, "")}
           {stop.fallback.rainVerify && <> <span className="tag verify">Verify</span></>}
+        </p>
+      ) : stop.indoor ? (
+        <p className="fallback"><b>Rain:</b> this stop may already be covered. <span className="tag verify">Verify</span></p>
+      ) : (
+        <p className="fallback">
+          <b>Rain:</b> <a href={coveredNearbyUrl(stop)} target="_blank" rel="noopener noreferrer">find a café or museum nearby</a> on the map.
         </p>
       )}
       <p className="fallback"><b>Short on time:</b> {stop.fallback.short.replace(/^Short on time: /, "")}</p>

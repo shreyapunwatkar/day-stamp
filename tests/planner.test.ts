@@ -100,13 +100,24 @@ describe("plan edits", () => {
       const p = make(city, { moods: ["sights", "heritage"], days: 2, hours: 8 });
       p.days[0].stops.forEach((s, i) => {
         const opt = chatOptions(p, { day: 0, stop: i }).find((o) => o.intent === "indoors")!;
-        if (s.indoor || opt.disabled) return;
+        if (s.indoor || opt.disabled || opt.href) return;
         const r = applyIntent(p, "indoors", { day: 0, stop: i });
         expect(r.plan!.days[0].stops[i].indoor).toBe(true);
         tried++;
       });
     }
     expect(tried).toBeGreaterThan(0);
+  });
+  it("every outdoor stop has a rain option: a covered place from the plan, or the map", () => {
+    for (const city of ["Goa", "Jaipur"]) {
+      const p = make(city, { moods: ["sights", "heritage"], days: 2, hours: 8 });
+      p.days.forEach((d, di) => d.stops.forEach((s, i) => {
+        const opt = chatOptions(p, { day: di, stop: i }).find((o) => o.intent === "indoors")!;
+        if (s.indoor) return expect(opt.disabled).toBe(true);
+        expect(opt.disabled).toBeFalsy();
+        if (opt.href) expect(opt.href).toMatch(/^https:\/\/www\.google\.com\/maps\/search\/cafe\+or\+museum\/@-?\d+\.\d+,-?\d+\.\d+,16z$/);
+      }));
+    }
   });
   it("why here explains without changing the plan", () => {
     const p = make("Goa");
@@ -157,7 +168,7 @@ describe("sample text makes no factual claims", () => {
         const opts = chatOptions(p, { day: 0, stop: i });
         for (const o of opts) expect(strip(`${o.title} ${o.detail}`)).not.toMatch(CLAIMS);
         const indoor = opts.find((o) => o.intent === "indoors")!;
-        if (!indoor.disabled || p.days[0].stops[i].indoor) expect(indoor.verify).toBe(true);
+        if (!indoor.href && (!indoor.disabled || p.days[0].stops[i].indoor)) expect(indoor.verify).toBe(true);
         for (const intent of ["why", "indoors", "swap", "shorter-lunch", "less-walking"] as const) {
           expect(strip(applyIntent(p, intent, { day: 0, stop: i }).message)).not.toMatch(CLAIMS);
         }

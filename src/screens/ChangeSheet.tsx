@@ -64,15 +64,22 @@ export function ChangeSheet() {
         </div>
         {stop && <p className="eyebrow" style={{ margin: "10px 0 16px" }}>Day {d.index + 1} · Stop {target.stop + 1}: {stop.name}</p>}
 
-        {options.map((o) => (
-          <button key={o.intent} className="option" disabled={o.disabled} onClick={() => run(o.intent, o.title)}>
-            <b>{o.title}</b>
-            <span>
-              {o.detail}
-              {o.verify && <> <span className="tag verify">Verify</span></>}
-            </span>
-          </button>
-        ))}
+        {options.map((o) =>
+          o.href ? (
+            <a key={o.intent} className="option" href={o.href} target="_blank" rel="noopener noreferrer">
+              <b>{o.title}</b>
+              <span>{o.detail} ↗</span>
+            </a>
+          ) : (
+            <button key={o.intent} className="option" disabled={o.disabled} onClick={() => run(o.intent, o.title)}>
+              <b>{o.title}</b>
+              <span>
+                {o.detail}
+                {o.verify && <> <span className="tag verify">Verify</span></>}
+              </span>
+            </button>
+          ),
+        )}
 
         <div className="chat-log" aria-live="polite">
           {log.map((m, i) => <div key={i} className={`msg ${m.from}`}>{m.text}</div>)}
