@@ -80,6 +80,13 @@ export function dayStartMinutes(input: TripInput): number {
   return input.moods.includes("slow-food") ? 9 * 60 + 30 : 9 * 60;
 }
 
+/** The hours of one day: its own, when set on the plan screen, else the usual hours of the trip. */
+export function dayWindow(input: TripInput, dayIndex: number): { start: number; hours: number } {
+  const own = input.dayTimes?.[dayIndex];
+  if (own && Number.isFinite(own.start) && Number.isFinite(own.hours)) return { start: own.start, hours: own.hours };
+  return { start: dayStartMinutes(input), hours: input.hours };
+}
+
 function moodScore(c: Candidate, moods: Mood[]): number {
   if (!moods.length) return 1;
   return c.moods.filter((m) => moods.includes(m)).length;
@@ -158,10 +165,10 @@ export function planDays(input: TripInput, ctx: PlanContext): { days: Day[]; not
   return { days, notices };
 }
 
-function planOneDay(input: TripInput, ctx: PlanContext, used: Set<string>, dayIndex: number): Stop[] {
+export function planOneDay(input: TripInput, ctx: PlanContext, used: Set<string>, dayIndex: number): Stop[] {
   const { pool, hotel } = ctx;
-  const start = dayStartMinutes(input);
-  const end = start + input.hours * 60;
+  const { start, hours } = dayWindow(input, dayIndex);
+  const end = start + hours * 60;
   const wantsFood = input.moods.includes("slow-food");
   let t = start;
   let here: LatLng | undefined = hotel;

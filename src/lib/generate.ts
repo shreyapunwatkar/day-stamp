@@ -1,6 +1,6 @@
 // Build a plan from live map data when available (free OpenStreetMap + Wikipedia, or Google), else from the stored samples.
 import { DataUnavailable, cityPhoto, geocode, getCandidates, getLegs, mapsSource, placeFeatures, type LegReq } from "./api";
-import { buildPlan, dayStartMinutes, retime } from "./planner";
+import { buildPlan, dayWindow, retime } from "./planner";
 import { findSampleCity } from "../data/sample";
 import { generalDayOf, generalPool, guessKind, type PlaceKind } from "./general";
 import { keepAvailable, moodsFor, withPlaceHints } from "./moods";
@@ -18,6 +18,12 @@ export function cleanInput(i: TripInput): TripInput {
     // A day can run past midnight into the next day, up to 24 hours.
     out.hours = Math.min(Math.max(2, i.hours), 24);
   }
+  // Single days with their own hours (set on the plan screen), kept only when sane.
+  const own = (i.dayTimes ?? []).slice(0, i.days).map((t) =>
+    t && Number.isFinite(t.start) && Number.isFinite(t.hours) && t.start >= 0 && t.start < 24 * 60 && t.hours >= 2 && t.hours <= 24
+      ? { start: Math.round(t.start / 30) * 30, hours: Math.round(t.hours * 2) / 2 }
+      : null);
+  if (own.some(Boolean)) out.dayTimes = own;
   return out;
 }
 
@@ -156,7 +162,7 @@ export async function withGoogleLegs(plan: Plan): Promise<Plan> {
       if (g && stop.leg) stop.leg = { ...stop.leg, km: g.km, minutes: g.minutes, source: "google-routes" };
     });
     // Re-time each day with the new leg lengths, keeping Google legs.
-    return { ...plan, days: days.map((d) => retime(d, dayStartMinutes(plan.input), plan.hotel)) };
+    return { ...plan, days: days.map((d) => retime(d, dayWindow(plan.input, d.index).start, plan.hotel)) };
   } catch {
     return { ...plan, notices: [...plan.notices, "Route times from Google are unavailable, so travel times are rough estimates."] };
   }

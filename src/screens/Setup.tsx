@@ -84,6 +84,7 @@ export function Setup() {
         <DaysField days={input.days} max={MAX_DAYS} onChange={(days) => setInput({ days })} />
 
         <DayTimes start={start} hours={input.hours} onChange={(s, h) => setInput({ start: s, hours: h })} />
+        {input.days > 1 && <p className="small muted field-hint">Each day uses these hours. You can change one day later, on your plan.</p>}
 
         <label className="glass field">
           <span className="eyebrow">Hotel or area, optional</span>

@@ -116,6 +116,14 @@ export interface TripInput {
   start?: number;
   hotel?: string;
   moods: Mood[];
+  /** Hours for single days that differ from the usual ones, by day index (null: the usual hours). Set on the plan screen. */
+  dayTimes?: (DayTime | null)[];
+}
+
+/** One day's own start time (minutes after midnight) and length (hours). */
+export interface DayTime {
+  start: number;
+  hours: number;
 }
 
 

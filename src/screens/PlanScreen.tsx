@@ -1,9 +1,10 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { sharePlan } from "../lib/share";
 import { isLiveSite } from "../lib/install";
 import { useApp } from "../store";
 import { moodLabel, type Stop } from "../lib/types";
-import { dayTotals, fmtDuration, fmtTime } from "../lib/planner";
+import { dayTotals, dayWindow, dayStartMinutes, fmtDuration, fmtTime } from "../lib/planner";
+import { DayTimes, clock } from "../components/DayTimes";
 import { GoogleCredit, PostcardImage, PostcardStamp, StopPhoto } from "../components/Photo";
 import { sceneFor } from "../lib/scene";
 import { FactList, legText } from "../components/Trust";
@@ -11,6 +12,46 @@ import { NavBar } from "../components/NavBar";
 import { generalBanner } from "../lib/general";
 import { placePhoto } from "../lib/api";
 import { coveredNearbyUrl, directionsUrl } from "../lib/directions";
+
+/** A sheet to give one day its own hours. Only that day is planned again. */
+function DayHoursSheet({ dayIdx, start, hours, own, usual, onSave, onClose }: {
+  dayIdx: number; start: number; hours: number; own: boolean; usual: { start: number; hours: number };
+  onSave: (start: number, hours: number) => void; onClose: () => void;
+}) {
+  const [s, setS] = useState(start);
+  const [h, setH] = useState(hours);
+  const closeRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    closeRef.current?.focus();
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    document.addEventListener("keydown", onKey);
+    document.body.style.overflow = "hidden";
+    return () => { document.removeEventListener("keydown", onKey); document.body.style.overflow = ""; };
+  }, [onClose]);
+  const changed = s !== start || h !== hours;
+  return (
+    <>
+      <div className="scrim" onClick={onClose} />
+      <section className="sheet hours-sheet" role="dialog" aria-modal="true" aria-labelledby="hours-title">
+        <div className="handle" />
+        <div className="head">
+          <h2 className="serif" id="hours-title">Day {dayIdx + 1} hours</h2>
+          <button ref={closeRef} type="button" className="pill" onClick={onClose}>Close</button>
+        </div>
+        <p className="small muted" style={{ margin: "6px 2px 14px" }}>Only Day {dayIdx + 1} changes. The other days keep their hours.</p>
+        <DayTimes label={`Day ${dayIdx + 1}`} start={s} hours={h} onChange={(a, b) => { setS(a); setH(b); }} />
+        <button type="button" className="btn dark" style={{ width: "100%", marginTop: 14 }} disabled={!changed} onClick={() => onSave(s, h)}>
+          Save and update Day {dayIdx + 1}
+        </button>
+        {own && (
+          <button type="button" className="btn" style={{ width: "100%", marginTop: 10 }} onClick={() => onSave(usual.start, usual.hours)}>
+            Use my usual hours ({clock(usual.start)} – {clock(usual.start + usual.hours * 60)})
+          </button>
+        )}
+      </section>
+    </>
+  );
+}
 
 /** Stops already looked up this session, found or not, so a miss isn't asked again. */
 const tried = new Set<string>();
@@ -80,7 +121,8 @@ function Ticket({ stop, n, sample, onStamp, findPhoto, here }: { stop: Stop; n: 
 }
 
 export function PlanScreen() {
-  const { plan, day, setDay, stopIdx, setStopIdx, toggleStamp, toggleNearby, go, setSheet, newTrip, setToast } = useApp();
+  const { plan, day, setDay, stopIdx, setStopIdx, toggleStamp, toggleNearby, go, setSheet, newTrip, setToast, changeDayHours } = useApp();
+  const [hoursOpen, setHoursOpen] = useState(false);
   const share = async () => {
     if (!plan) return;
     // The one-file preview isn't a public site, so a link from it would open nothing for a friend.
@@ -122,6 +164,9 @@ export function PlanScreen() {
   const stamped = d.stops.filter((s) => s.stamped).length;
   const moods = plan.input.moods.map(moodLabel).join(", ") || "Any mood";
   const first = d.stops[0];
+  const win = dayWindow(plan.input, d.index);
+  const own = !!plan.input.dayTimes?.[d.index];
+  const usual = { start: dayStartMinutes(plan.input), hours: plan.input.hours };
 
   return (
     <main className="app has-tabs">
@@ -165,7 +210,13 @@ export function PlanScreen() {
       )}
 
       <div className="stat-row">
-        <span className="eyebrow">{d.stops.length} stop{d.stops.length === 1 ? "" : "s"} · {fmtTime(totals.start)}–{fmtTime(totals.end)}</span>
+        <span className="eyebrow">
+          {d.stops.length} stop{d.stops.length === 1 ? "" : "s"} ·{" "}
+          <button type="button" className="hours-link" onClick={() => setHoursOpen(true)} aria-label={`Day ${d.index + 1} hours, ${fmtTime(totals.start)} to ${fmtTime(totals.end)}. Change Day ${d.index + 1} hours`}>
+            {fmtTime(totals.start)}–{fmtTime(totals.end)}
+            <svg aria-hidden width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" /></svg>
+          </button>
+        </span>
         <span className="eyebrow">{stamped} stamped</span>
       </div>
       {first?.leg && plan.hotel && (
@@ -235,6 +286,18 @@ export function PlanScreen() {
             {plan.photo?.source === "commons" && <><br />Cover <GoogleCredit photo={plan.photo} className="" /></>}
           </p>
         </details>
+      )}
+      {hoursOpen && (
+        <DayHoursSheet
+          key={d.index}
+          dayIdx={d.index}
+          start={win.start}
+          hours={win.hours}
+          own={own}
+          usual={usual}
+          onClose={() => setHoursOpen(false)}
+          onSave={(s, h) => { setHoursOpen(false); changeDayHours(d.index, s, h); }}
+        />
       )}
       <span className="sr-only">Showing stop {stopIdx + 1}</span>
       <NavBar />

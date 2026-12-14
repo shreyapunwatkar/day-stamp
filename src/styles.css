@@ -357,6 +357,9 @@ input::placeholder, textarea::placeholder { color: var(--ink-3); opacity: 0.6; f
 .day-chip { flex: none; width: 62px; height: 62px; border-radius: 50%; background: var(--card-strong); border: 1px solid var(--card-border); font-size: 13px; font-weight: 600; box-shadow: var(--shadow); }
 .day-chip[aria-pressed="true"] { background: var(--strong); color: var(--on-strong); }
 .stat-row { display: flex; justify-content: space-between; margin: 14px 2px 10px; }
+.hours-link { font: inherit; letter-spacing: inherit; text-transform: inherit; color: inherit; background: none; border: 0; padding: 2px 0; display: inline-flex; align-items: center; gap: 5px; text-decoration: underline dotted; text-underline-offset: 3px; cursor: pointer; }
+.hours-link svg { flex: none; }
+.field-hint { margin: 0 6px 2px; line-height: 1.4; }
 
 /* ---------- Ticket carousel ---------- */
 .carousel {

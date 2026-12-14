@@ -3,7 +3,7 @@ import { PLAN_VERSION, normalizeMoods, type Mood, type Plan, type PlacePhotoRef,
 import { applyTheme, loadTheme, nextTheme, type Theme } from "./lib/themes";
 import { generatePlan } from "./lib/generate";
 import { clearShareParam, decodeTrip } from "./lib/share";
-import { applyIntent, type Intent } from "./lib/edits";
+import { applyIntent, setDayHours, type Intent } from "./lib/edits";
 import { authConfigured, deletePlan as fbDelete, listPlans, savePlan as fbSave, signOut as fbSignOut, watchUser, type AppUser } from "./lib/firebase";
 import {
   LAST_TRIPS_KEY, clearGuest, deleteGuestPlan, deleteTripsFor, googleOwner, greeting, guestOwner, listAllGuestTrips,
@@ -229,11 +229,12 @@ function useAppState() {
 
   /** Change moods from the plan screen: the plan is rebuilt in place. */
   const changeMoods = useCallback(async (moods: Mood[]) => {
-    const next = { ...input, moods };
-    setInputState(next);
+    // Days with their own hours keep them when the moods change.
+    setInputState({ ...input, moods });
+    const next = { ...input, moods, ...(plan?.input.dayTimes && plan.input.days === input.days ? { dayTimes: plan.input.dayTimes } : {}) };
     const p = await run(next, true);
     if (p) setToast("Plan updated for your new moods.");
-  }, [input, run]);
+  }, [input, plan, run]);
 
   const edit = useCallback((intent: Intent, target = { day, stop: stopIdx }) => {
     if (!plan) return "Make a plan first.";
@@ -243,6 +244,14 @@ function useAppState() {
   }, [plan, day, stopIdx]);
 
   const updatePlan = useCallback((fn: (p: Plan) => Plan) => setPlanState((p) => (p ? fn(p) : p)), []);
+
+  /** One day's own hours, from the plan screen: only that day is planned again. */
+  const changeDayHours = useCallback((dayIdx: number, start: number, hours: number) => {
+    if (!plan) return;
+    const r = setDayHours(plan, dayIdx, start, hours);
+    if (r.plan) setPlanState(r.plan);
+    setToast(r.message);
+  }, [plan]);
 
   const toggleStamp = useCallback((stopId: string) => updatePlan((p) => ({
     ...p,
@@ -417,7 +426,7 @@ function useAppState() {
 
   return {
     theme, setTheme, input, setInput, plan, updatePlan, attachPhoto, screen, go, day, setDay, stopIdx, setStopIdx,
-    sheet, setSheet, gen, startPlan, changeMoods, edit, toggleStamp, checkIn, toggleNearby,
+    sheet, setSheet, gen, startPlan, changeMoods, changeDayHours, edit, toggleStamp, checkIn, toggleNearby,
     user, account, savedPlans, continueLastTrip, newTrip, deleteTrip, deviceTrips, onSignedIn, continueAsGuest, openSaved, signOut, toast, setToast, shared,
     authReady, retry: () => run(input), online, needConnection, retryConnection, leaveOffline,
   };

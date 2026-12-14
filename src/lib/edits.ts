@@ -1,6 +1,6 @@
 // Plan edits for the "Change the plan" sheet. Pure functions over Plan.
-import type { Candidate, Day, Plan, Stop } from "./types";
-import { MAX_RAIN_KM, dayStartMinutes, estimateLeg, fmtDuration, fmtTime, generalSlotOk, haversineKm, legBetween, retime, toStop, withTripFallbacks } from "./planner";
+import type { Candidate, Day, Plan, Stop, TripInput } from "./types";
+import { MAX_RAIN_KM, dayStartMinutes, dayWindow, estimateLeg, fmtDuration, fmtTime, generalSlotOk, haversineKm, legBetween, planOneDay, retime, toStop, withTripFallbacks } from "./planner";
 import { generalDayOf, isGeneralId } from "./general";
 import { coveredNearbyUrl } from "./directions";
 
@@ -38,7 +38,7 @@ export interface ChatOption {
 const typeWord: Record<Stop["type"], string> = { sight: "sight", food: "food stop", view: "viewpoint", walk: "walk" };
 
 function withDay(plan: Plan, dayIdx: number, stops: Stop[]): Plan {
-  const day: Day = retime({ index: dayIdx, stops }, dayStartMinutes(plan.input), plan.hotel);
+  const day: Day = retime({ index: dayIdx, stops }, dayWindow(plan.input, dayIdx).start, plan.hotel);
   return { ...plan, days: plan.days.map((d, i) => (i === dayIdx ? day : d)) };
 }
 
@@ -200,8 +200,11 @@ function applyIntentRaw(plan: Plan, intent: Intent, t: EditTarget): EditResult {
       const delta = intent === "start-later" ? 60 : -60;
       const stops = day.stops.map((s) => ({ ...s, start: s.start + delta }));
       const first = stops[0];
+      // Remember the day's new start, so later edits keep it.
+      const win = dayWindow(plan.input, t.day);
+      const input = withDayTime(plan.input, t.day, { start: (win.start + delta + 1440) % 1440, hours: win.hours });
       return {
-        plan: { ...plan, days: plan.days.map((d, i) => (i === t.day ? { ...d, stops } : d)) },
+        plan: { ...plan, input, days: plan.days.map((d, i) => (i === t.day ? { ...d, stops } : d)) },
         message: `Day ${t.day + 1} now starts at ${fmtTime(first.start - (first.leg?.minutes ?? 0))}.`,
       };
     }
@@ -250,6 +253,39 @@ export function parseIntent(text: string): { intent: Intent; stop?: number } | u
   if (has("food", "eat", "snack", "hungry", "coffee", "chai")) return { intent: "add-food", stop };
   if (has("shorter day", "finish early", "end early", "less time", "tired")) return { intent: "shorter-day", stop };
   return undefined;
+}
+
+/** The trip's input with one day's own hours set, or cleared when they match the usual hours. */
+export function withDayTime(input: TripInput, dayIdx: number, time: { start: number; hours: number }): TripInput {
+  const usual = { start: dayStartMinutes(input), hours: input.hours };
+  const list = Array.from({ length: input.days }, (_, i) => input.dayTimes?.[i] ?? null);
+  list[dayIdx] = time.start === usual.start && time.hours === usual.hours ? null : { start: time.start, hours: time.hours };
+  const { dayTimes: _old, ...rest } = input;
+  return list.some(Boolean) ? { ...rest, dayTimes: list } : rest;
+}
+
+/**
+ * New hours for one day: only that day is planned again, with places not used on the other days.
+ * Stamps stay on places that are still in the day.
+ */
+export function setDayHours(plan: Plan, dayIdx: number, start: number, hours: number): EditResult {
+  const old = plan.days[dayIdx];
+  if (!old) return { message: "Pick a day first." };
+  const input = withDayTime(plan.input, dayIdx, { start, hours });
+  const used = new Set(plan.days.filter((_, i) => i !== dayIdx).flatMap((d) => d.stops.map((s) => s.candidateId)));
+  const allow = plan.origin === "general" ? (c: Candidate, d: number) => generalDayOf(c.id) === d : undefined;
+  const stamped = new Set(old.stops.filter((s) => s.stamped).map((s) => s.candidateId));
+  const stops = planOneDay(input, { pool: plan.pool, center: plan.center, hotel: plan.hotel, allow }, used, dayIdx)
+    .map((s) => (stamped.has(s.candidateId) ? { ...s, stamped: true } : s));
+  if (!stops.length) return { message: `No places fit those hours on Day ${dayIdx + 1}. Try a longer day.` };
+  const days = plan.days.map((d, i) => (i === dayIdx ? { index: dayIdx, stops } : d));
+  const stillHere = days.some((d) => d.stops.some((s) => s.id === plan.checkedInStopId));
+  const next = refreshFallbacks({ ...plan, input, days, checkedInStopId: stillHere ? plan.checkedInStopId : undefined });
+  const w = dayWindow(input, dayIdx);
+  return {
+    plan: next,
+    message: `Day ${dayIdx + 1} now runs ${fmtTime(w.start)}–${fmtTime((w.start + w.hours * 60) % 1440)}, with ${stops.length} stop${stops.length === 1 ? "" : "s"}.`,
+  };
 }
 
 export function refreshFallbacks(plan: Plan): Plan {

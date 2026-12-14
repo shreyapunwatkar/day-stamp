@@ -30,7 +30,7 @@ const GROUPS = [
  * and an in-app sheet of time buttons (no phone dropdown). A day starts at any half hour and lasts 2 to 24 hours,
  * so it can run past midnight into the next day (start 11 pm, end 2 pm).
  */
-export function DayTimes({ start, hours, onChange }: { start: number; hours: number; onChange: (start: number, hours: number) => void }) {
+export function DayTimes({ start, hours, onChange, label = "Your day" }: { start: number; hours: number; onChange: (start: number, hours: number) => void; label?: string }) {
   const end = start + hours * 60;
   const [open, setOpen] = useState<"start" | "end">();
 
@@ -52,9 +52,9 @@ export function DayTimes({ start, hours, onChange }: { start: number; hours: num
   const len = hours % 1 ? `${Math.floor(hours)} h 30 min` : `${hours} h`;
 
   return (
-    <section className="glass field day-times" aria-label="Your day">
+    <section className="glass field day-times" aria-label={label}>
       <div className="row">
-        <span className="eyebrow">Your day</span>
+        <span className="eyebrow">{label}</span>
         <span className="small muted">{len}</span>
       </div>
       <div className="times">
